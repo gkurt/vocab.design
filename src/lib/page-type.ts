@@ -6,9 +6,14 @@
  *
  * Base-aware because production serves from a subpath: without stripping it, the home
  * page of `/vocab.design/` reads as a term.
+ *
+ * One kind cannot be read off a path at all. A 404 is served AT the URL that was asked
+ * for, and a wrong root path is shaped exactly like a term, so every 404 counted as a
+ * term read until the page started saying what it is. Hence the override: a page that
+ * knows its own kind states it, and only the ones that cannot are guessed at.
  */
 
-export type PageType = 'home' | 'term' | 'category' | 'glossary' | 'letter' | 'facet' | 'search';
+export type PageType = 'home' | 'term' | 'category' | 'glossary' | 'letter' | 'facet' | 'search' | 'not-found';
 
 export function pageType(pathname: string, base = '/'): PageType {
   const prefix = base.replace(/\/+$/, '');

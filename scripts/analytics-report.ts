@@ -27,12 +27,8 @@
  *   bun run analytics --everyone     # the author's own country included
  */
 
-export {}; // top-level await needs this file to be a module
+import { PROPERTY, SEARCH_CONSOLE_SITE, token } from '#scripts/google-auth.ts';
 
-const PROPERTY = process.env.GA_PROPERTY_ID ?? '551099625';
-const SERVICE_ACCOUNT = process.env.GA_SERVICE_ACCOUNT ?? 'vocab-analytics@vocab-design-506215.iam.gserviceaccount.com';
-const SEARCH_CONSOLE_SITE = process.env.SC_SITE ?? 'sc-domain:vocab.design';
-const SCOPES = ['https://www.googleapis.com/auth/analytics.readonly', 'https://www.googleapis.com/auth/webmasters.readonly'];
 /** How many rows of a long tail are worth reading in one sitting. */
 const ROWS = 25;
 /**
@@ -128,6 +124,31 @@ const QUESTIONS: Question[] = [
     dimensions: ['customEvent:search_term', 'customEvent:top_result'],
   },
   {
+    title: 'A word we do not have',
+    note: 'A URL guessed at by hand that matched no spelling we know. The plainest possible statement of a missing term.',
+    event: 'page_not_found',
+    where: { 'customEvent:suggestions': '0' },
+    dimensions: ['customEvent:asked', 'customEvent:path'],
+  },
+  {
+    title: 'A word we have under another spelling',
+    note: 'A guessed URL we could answer. A suggestion taken (below) says the alias is worth recording in frontmatter.',
+    event: 'page_not_found',
+    dimensions: ['customEvent:asked', 'customEvent:suggestions'],
+  },
+  {
+    title: 'Which guess was taken',
+    note: 'Whether the nearest-spelling guessing is any good. A path with no recovery beside it is a guess nobody believed.',
+    event: 'not_found_recovered',
+    dimensions: ['customEvent:path', 'customEvent:to'],
+  },
+  {
+    title: 'Spellings readers believe in',
+    note: 'A query that only matched once respelled. One that recurs has earned a real alias, which is a page rather than a correction.',
+    event: 'search_corrected',
+    dimensions: ['customEvent:search_term', 'customEvent:corrected'],
+  },
+  {
     title: 'Nobody took a result',
     note: 'Results were shown and the reader left them. The strongest signal that the answer was not in the list.',
     event: 'search_abandoned',
@@ -139,6 +160,18 @@ const QUESTIONS: Question[] = [
     event: 'search_result_click',
     dimensions: ['customEvent:position'],
     limit: 12,
+  },
+  {
+    title: 'Which result was taken',
+    note: 'The page a search actually ended at, which is the only evidence of what the query meant.',
+    event: 'search_result_click',
+    dimensions: ['customEvent:result', 'customEvent:search_term'],
+  },
+  {
+    title: 'Narrowed and still empty',
+    note: 'A failure inside a filter is a different reading list: nothing for *grabber* in accessibility is not nothing for *grabber*.',
+    event: 'search_no_results',
+    dimensions: ['customEvent:search_term', 'customEvent:category', 'customEvent:tag'],
   },
   {
     title: 'Searches that worked',
@@ -185,37 +218,6 @@ const QUESTIONS: Question[] = [
     limit: 12,
   },
 ];
-
-async function run(command: string, args: string[]): Promise<string> {
-  const proc = Bun.spawn([command, ...args], { stdout: 'pipe', stderr: 'pipe' });
-  const [out, err, code] = await Promise.all([new Response(proc.stdout).text(), new Response(proc.stderr).text(), proc.exited]);
-  if (code !== 0) throw new Error(`${command} failed: ${err.trim() || out.trim()}`);
-  return out.trim();
-}
-
-/**
- * A token for the service account, minted through the caller's gcloud credentials.
- * Nothing is stored: the token lives for this process and is never written down.
- */
-async function token(): Promise<string> {
-  let caller: string;
-  try {
-    caller = await run('gcloud', ['auth', 'application-default', 'print-access-token']);
-  } catch {
-    throw new Error('no gcloud credentials. Run: gcloud auth application-default login');
-  }
-  const response = await fetch(
-    `https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/${SERVICE_ACCOUNT}:generateAccessToken`,
-    {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${caller}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ scope: SCOPES, lifetime: '3600s' }),
-    },
-  );
-  const body = (await response.json()) as { accessToken?: string; error?: { message?: string } };
-  if (!body.accessToken) throw new Error(`could not impersonate ${SERVICE_ACCOUNT}: ${body.error?.message ?? response.statusText}`);
-  return body.accessToken;
-}
 
 function filters(question: Question, excludeHome: boolean) {
   const expressions = [];

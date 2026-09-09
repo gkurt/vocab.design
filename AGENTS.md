@@ -17,6 +17,8 @@ bun run test:e2e   # Specimen smoke tests: builds, serves on 4322, plays every c
 bun run test:e2e:new  # Same suites, only for demos without a committed subject snapshot
 bun typecheck      # astro sync + type check (TypeScript 7, native tsc)
 bun validate       # Content gates: schema, relations, symmetry, prose links, stubs, demo files
+bun run analytics  # The reading list: failed searches, 404s, Search Console (SPEC §10)
+bun run analytics:dimensions  # Reconcile GA's custom dimensions against src/lib/track.ts
 bun run og         # Share images: shoot every specimen missing one (SPEC §10)
 bun run icons      # Rasters favicon.ico + apple-touch-icon.png from public/favicon.svg
 bun run lint       # Lint
@@ -141,6 +143,9 @@ public/og/                  #   committed: 1,076 share images plus site.png, sho
 public/favicon.svg          # the icon, and the source the other two are rastered from
 scripts/icons.ts            # `bun run icons`: favicon.ico (16+32) + apple-touch-icon.png
 scripts/validate-terms.ts   # Content gates run by `bun validate`
+scripts/analytics-report.ts # `bun run analytics`: the questions worth asking, GA + Search Console
+scripts/analytics-dimensions.ts # `bun run analytics:dimensions`: the GA custom dimension registry
+scripts/google-auth.ts      #   the one impersonated token both of those run on
 scripts/og-images.ts        # `bun run og`: shoots the capture pages into public/og/*.png
 scripts/reel-clips.ts       # `bun run reel`: records the reel pages for the video (video/README.md)
 playwright.config.ts        # e2e runner: builds, previews on 4322, four passes over every specimen
@@ -324,9 +329,44 @@ through your own `gcloud auth application-default login`, so no key file exists 
 GA4 has no API for dashboards, Explorations or report collections, so anything built in the
 console cannot be reviewed or diffed: put questions worth keeping in the script.
 
-**Gotcha**: a new event parameter is invisible in the GA UI until it is registered as a
-custom dimension (Admin > Custom definitions). The data is collected either way, so a
-missing report is a settings problem, not a code one.
+Auth for both scripts is `scripts/google-auth.ts`, which asks for read scopes by default;
+only `--apply` on the dimensions script ever mints a token that can write.
+
+**The custom dimension registry is code.** A GA4 event parameter is COLLECTED whether or
+not the property knows about it, and an unregistered one is unreadable: it is not a
+dimension, so the Data API answers `not a valid dimension` and nothing anywhere says the
+data is sitting there. Seven parameters were in that state for the site's first month
+(`path`, `asked`, `suggestions`, `corrected`, `result`, `category`, `tag`), which is why
+the 404s of that month are a count of 97 with no URL attached to any of them.
+
+So `DIMENSIONS` in `src/lib/track.ts` is the declaration, and it is three things at once:
+the parameter's GA display name and description, the input to
+`bun run analytics:dimensions`, and the TYPE that `track()` and `pageView()` accept. A
+parameter absent from the map is a compile error at the call site, which is the half that
+runs in CI; registering it is the half that does not, because it needs the network and a
+token.
+
+```bash
+bun run analytics:dimensions            # the diff: declared, registered, missing, stray
+bun run analytics:dimensions --apply    # register the missing ones
+```
+
+Adding a parameter is therefore: name it in `DIMENSIONS`, use it, then run the script with
+`--apply`. Skipping the second step compiles, deploys, and collects nothing you can read.
+
+**Gotcha**: registration is not retroactive. A dimension registered today reads `(not set)`
+for every event already in the property, forever, and starts reporting a day or two from
+now. The report prints those rows rather than hiding them, because `(not set)` against a
+real count is the visible record of exactly this mistake.
+
+**Gotcha**: GA4 cannot DELETE a custom dimension, only archive it (which does free the
+slot, of 50 event-scoped). The script only ever adds; a parameter dropped from the map is
+listed as a stray and left alone.
+
+**Gotcha**: the search filters spread into `track()` from one object, so `Filters` in
+`SiteSearch.ts` is spelled as its two keys rather than as `Record<string, string>`. An open
+record satisfies the `Params` type without the registry ever seeing the key, which is the
+one way a new parameter still slips past the compile guard.
 
 **Gotcha**: Search Console is a separate property (`sc-domain:vocab.design`) verified by a
 DNS TXT record on the domain. Deleting that record unverifies it and silently drops access.
@@ -342,6 +382,14 @@ only immediate check.
 **Gotcha**: `gtag.js` hijacks `dataLayer.push` once it loads, so reading `window.dataLayer`
 is NOT a reliable way to see what was sent. Verify by replacing `window.gtag` with a
 recorder instead.
+
+**Gotcha**: a per-page script that reports something has to ask whether it is on that page.
+`onPage` re-runs its callback on every swap, so `notfound.ts` ran on every page for the rest
+of a visit once a reader touched one 404: no `[data-suggestions]` to find, the early return,
+and a `page_not_found` with zero suggestions reported for a term that exists. Following a
+suggestion reported the word we had just answered with as a word we do not have. The guard
+is `document.documentElement.dataset.pageType`, which the 404 states for itself
+(`pageKind` on `Base.astro`) because a wrong root path is shaped exactly like a term.
 
 **Gotcha**: an alias page redirects in 0ms and carries no tag, so the alias is handed to
 the term page through `sessionStorage` (written before the meta refresh, read and cleared

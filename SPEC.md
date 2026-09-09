@@ -1671,7 +1671,7 @@ What is measured, beyond the page views the tag collects on its own:
 | `page_not_found` | a URL the dictionary does not answer, with the headword it was `asked` for and how many suggestions came back: zero suggestions is a word we do not have, a suggestion taken is a word we have under another spelling |
 | `not_found_recovered` | which suggestion the reader took, so the guessing can be judged |
 | `page_view` | for every page after the first. The tag counts a view when it starts up, which under client-side navigation (§3) is once per visit rather than once per page: a reader who read six terms would otherwise be a reader who read one |
-| `page_type`, `term_category` | on every event, because terms live at the root: the URL cannot say what kind of page it is, and never says a term's category. Both are read off the root element, which is also what makes the tag's own bootstrap identical on every page and therefore run exactly once |
+| `page_type`, `term_category` | on every event, because terms live at the root: the URL cannot say what kind of page it is, and never says a term's category. Both are read off the root element, which is also what makes the tag's own bootstrap identical on every page and therefore run exactly once. The 404 is the one page that states its own kind rather than having it read off its path, because it is served AT the URL that missed and is otherwise shaped exactly like a term: every 404 counted as a term read until it did |
 
 A query is only reported once it has stood still for a beat, so the property collects
 searches a reader meant rather than the prefixes of words ("k", "ke", "keb"). A filter with
@@ -1683,6 +1683,17 @@ accessibility" is a different reading list from "nothing for *grabber*".
 A build that carries an ID measures wherever it is served, localhost included, which is how
 the wiring gets checked before a deploy. Those hits carry `debug_mode`, so they arrive in
 DebugView labelled as a test rather than looking like traffic.
+
+Every parameter in that table is also declared in one map, `DIMENSIONS` in
+`src/lib/track.ts`, and the declaration is load-bearing twice over. GA4 collects a
+parameter whether or not the property has been told about it, and an unregistered one is
+unreadable: it is not a dimension, so no report can ask for it and nothing says the data is
+there. Seven of these sat in that state for the site's first month, which is why its 404s
+are a count with no URL attached. So the map is the type the call sites are held to, which
+catches a new parameter at compile time, and it is the input to
+`bun run analytics:dimensions`, which reconciles it against the property. Registration is
+not retroactive: a dimension added today reads `(not set)` for everything already
+collected, and the report prints those rows rather than hiding them.
 
 The reading of it is a script rather than a dashboard, because GA4 exposes no API for its
 own Explorations, report collections or dashboards, and a report nobody can diff is a report

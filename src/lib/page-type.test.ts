@@ -27,6 +27,13 @@ describe('pageType', () => {
     expect(pageType('/vocab.design/tags/a11y', '/vocab.design')).toBe('facet');
   });
 
+  test('a wrong root path is shaped exactly like a term, which is why the 404 declares itself', () => {
+    // The 404 is served AT the URL that was asked for, so this function cannot tell the
+    // two apart and must not try: `404.astro` passes `pageKind` to Base instead. Every
+    // 404 counted as a term read until it did.
+    expect(pageType('/skeumorphism')).toBe('term');
+  });
+
   test('a term named like a route is still a term, because only the tail decides', () => {
     // No term may slugify to a reserved route (scripts/validate-terms.ts), so the only
     // way "search" can appear is as the route itself.

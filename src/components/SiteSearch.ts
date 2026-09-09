@@ -53,8 +53,21 @@ interface PagefindApi {
   search(query: string | null, options?: { filters?: Filters }): Promise<PagefindSearch>;
 }
 
-/** The narrowing in force: `category` and `tag`, each at most one value, each optional. */
-type Filters = Record<string, string>;
+/**
+ * The narrowing in force: `category` and `tag`, each at most one value, each optional.
+ *
+ * Spelled as the two keys rather than as an open record because the filters ride along on
+ * every query event (SPEC §10), and a parameter GA has not been told about is collected
+ * and unreadable. An open record spreads into a `track()` call without the registry in
+ * `#src/lib/track.ts` ever seeing it, which is how a third filter would go missing.
+ */
+const FILTER_KEYS = ['category', 'tag'] as const;
+type FilterKey = (typeof FILTER_KEYS)[number];
+type Filters = Partial<Record<FilterKey, string>>;
+
+function isFilterKey(key: string): key is FilterKey {
+  return (FILTER_KEYS as readonly string[]).includes(key);
+}
 
 /** What a search actually ran, which is not always what was typed. */
 interface Attempt {
@@ -180,7 +193,7 @@ export class SiteSearch extends HTMLElement {
     const filters: Filters = {};
     for (const select of this.#selects) {
       const key = select.dataset.searchFilter;
-      if (key && select.value) filters[key] = select.value;
+      if (key && isFilterKey(key) && select.value) filters[key] = select.value;
     }
     return Object.keys(filters).length > 0 ? filters : undefined;
   }
@@ -594,7 +607,9 @@ export class SiteSearch extends HTMLElement {
     if (!this.#full) return;
     const params = new URLSearchParams();
     if (query) params.set('q', query);
-    for (const [key, value] of Object.entries(this.#filters() ?? {})) params.set(key, value);
+    for (const [key, value] of Object.entries(this.#filters() ?? {})) {
+      if (value) params.set(key, value);
+    }
     const search = params.toString();
     this.#full.href = search ? `${this.#fullHref}?${search}` : this.#fullHref;
   }
@@ -616,7 +631,7 @@ export class SiteSearch extends HTMLElement {
     const filters = this.#filters() ?? {};
     for (const select of this.#selects) {
       const key = select.dataset.searchFilter;
-      if (!key) continue;
+      if (!key || !isFilterKey(key)) continue;
       const value = filters[key];
       if (value) url.searchParams.set(key, value);
       else url.searchParams.delete(key);

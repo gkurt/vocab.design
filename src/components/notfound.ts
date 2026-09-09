@@ -101,4 +101,15 @@ async function suggest(signal: AbortSignal): Promise<void> {
 
 // The 404 is a page like any other under the router: a link to a term that has been
 // renamed swaps this in, keeping the URL that missed, so the guessing runs per page.
-onPage((signal) => void suggest(signal));
+//
+// Which is also why it has to ask whether this page is the 404 at all. A module body runs
+// once for the whole visit and `onPage` re-runs its callback on every swap, so once a
+// reader has touched one 404, this ran on every page after it: no `[data-suggestions]` to
+// find, the early return above, and a `page_not_found` reported for a term that exists.
+// Following a suggestion therefore reported the word we had just successfully answered
+// with as a word we do not have. The root element states the kind (SPEC §10), which is the
+// only thing on the page that can tell a wrong root path from a term.
+onPage((signal) => {
+  if (document.documentElement.dataset.pageType !== 'not-found') return;
+  void suggest(signal);
+});

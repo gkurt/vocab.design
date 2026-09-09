@@ -43,6 +43,7 @@
     "reel": "bun scripts/reel-clips.ts",
     "icons": "bun scripts/icons.ts",
     "analytics": "bun scripts/analytics-report.ts",
+    "analytics:dimensions": "bun scripts/analytics-dimensions.ts",
     "deploy": "bun scripts/deploy-branch.ts",
     "checks": "bun check && bun typecheck && bun run test && bun validate && bun run test:e2e",
     "prepare": "husky"
