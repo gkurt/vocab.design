@@ -338,7 +338,10 @@ those are equivalent. Under that format Astro reports
   display name and costs 45KB gzipped to answer a question about slugs alone. `noindex` and
   out of the sitemap, because what it answers is different every time.
 - `/404` (the one page nobody links to: it reads the URL that missed and suggests the
-  nearest headwords, which GitHub Pages serves for any unknown path).
+  nearest headwords, which GitHub Pages serves for any unknown path). When the last
+  segment already IS a slug or an alias, misspelled only as a URL (`/toast/`, which the
+  file format never serves, or `/vocabulary/toast`), it sends the reader there with
+  `location.replace` instead of suggesting it.
 - `/specimen/{slug}` · `/capture/{slug}`: not pages. The first is the inside of a
   specimen `<iframe>` (§6), the second is the set a share image is photographed on (§10).
   Both are unlinked, `noindex` and out of the sitemap, and both namespaces are spent in

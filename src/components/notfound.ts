@@ -71,12 +71,22 @@ async function suggest(signal: AbortSignal): Promise<void> {
     // An abort lands here too, and a page the reader has already left is not a page that
     // failed to find anything: it is one nobody is waiting on.
     if (signal.aborted) return;
-    track('page_not_found', { path: location.pathname, suggestions: 0 });
+    track('page_not_found', { path: location.pathname, asked: query, suggestions: 0 });
     return;
   }
 
   const matches = guess(query, paths);
   track('page_not_found', { path: location.pathname, asked: query, suggestions: matches.length });
+
+  // A word the site already answers to, misspelled only as a URL: `/try-before-you-sign-up/`
+  // (a trailing slash, which `build.format: 'file'` never serves) or the right slug under a
+  // made-up prefix. That is not a guess, so the reader is sent rather than asked. An alias
+  // goes to its own redirect page, so the alias hit is still credited on arrival.
+  const exact = pageUrl(query);
+  if ((paths.terms[query] || paths.aliases[query]) && exact !== location.pathname) {
+    location.replace(`${exact}${location.search}${location.hash}`);
+    return;
+  }
   if (matches.length === 0) return;
 
   for (const match of matches) {
