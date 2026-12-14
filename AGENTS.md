@@ -765,8 +765,18 @@ never fires under reduced motion, so nothing may ever wait on it.
 - **A lane goes out of sight when its source does.** The stage hides the source with
   `display: none` to lift it out of the fiction, so the demo's own dismissal has to be read
   from what a demo can still reach: `hidden`, `visibility`, opacity. Without it a verdict the
-  demo took away goes on being drawn out there (`drag-to-create`, `signature-pad`). Use
-  `visibility`, never `display`, so the strip keeps the height it reserved.
+  demo took away goes on being drawn out there. Use `visibility`, never `display`, so the
+  strip keeps the height it reserved.
+- **The strip is not where the product's words go either.** The caption sweep's reverse
+  mistake: a line the mock product really prints, marked `data-stage-verdict`, gets lifted
+  out of the fiction and read as the author's comment on it. `skeuomorphism`'s first line of
+  handwriting ("Ordered the good pencils.") sat under the demo as a non sequitur, and
+  `hover-lift`'s section label, `scroll-pinning`'s step title and the empty-state hints of
+  `drag-to-create`, `signature-pad`, `slash-command` and `mention-autocomplete` had all
+  gone the same way. Ask whether the product would print it: if so it stays in the frame,
+  unmarked, however instructional it sounds ("Draw your signature above the line" is what
+  a signature pad says). `.claude/skills/specimen-sweep/detectors/strip-prose.ts` lists
+  every line the strip draws.
 - **A script that walks the cursor OFF the specimen must aim inside the fiction.** A caption
   is chrome now, so `moveTo: '[data-part=caption]'` aims at the strip: a press there never
   reaches the specimen at all (`popover-arrow` could not be dismissed a second way), and a

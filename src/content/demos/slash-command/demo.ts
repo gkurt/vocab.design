@@ -17,8 +17,6 @@ const TRIGGER = /(^|\s)\/([a-z]*)$/i;
 
 const HINT = {
   idle: 'Type / to run a command',
-  ran: 'Enter ran the command. The characters you typed went with it.',
-  dismissed: 'Escape closed the menu and left the writing alone.',
 } as const;
 
 const BADGE = [
@@ -111,7 +109,7 @@ export function mount(root: HTMLElement): void {
             </div>
           </div>
 
-          <span class="sp-label sp-context" data-stage-verdict data-part="hint" role="status"
+          <span class="sp-label sp-context" data-part="hint" role="status"
                 style="flex: 0 0 auto; height: 18px; font-size: 11px; white-space: nowrap; overflow: hidden">${HINT.idle}</span>
 
         </div>
@@ -179,7 +177,7 @@ export function mount(root: HTMLElement): void {
     editor.value = editor.value.replace(TRIGGER, '$1');
     composer.dataset.ran = command.key;
     close();
-    hint.textContent = HINT.ran;
+    hint.textContent = HINT.idle;
   };
 
   editor.addEventListener('input', filter);
@@ -196,7 +194,7 @@ export function mount(root: HTMLElement): void {
     // stays shut until this query ends rather than reopening on the next character.
     dismissed = queryOf();
     close();
-    hint.textContent = HINT.dismissed;
+    hint.textContent = HINT.idle;
   });
 
   for (const row of rows) {

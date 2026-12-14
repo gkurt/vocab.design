@@ -131,7 +131,7 @@ export function mount(root: HTMLElement): void {
       </div>
 
       <p class="sp-text sp-context" data-stage-verdict data-part="caption" style="max-width: 466px; margin: 0; text-align: center">
-        Drag the card. The spectral order slides with the angle, it never scrambles.
+        The spectral order slides with the angle, it never scrambles.
       </p>
     </div>
   `;
