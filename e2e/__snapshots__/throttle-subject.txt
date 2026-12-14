@@ -1,4 +1,4 @@
 term:    Throttle
 scope:   element
-subject: div.sp-row.sp-row--between.sp-surface[data-calls=0][data-mode=throttled][data-part=handler][data-pose=[data-mode=throttled]]
+subject: div.sp-surface.sp-row.sp-row--between[data-calls=0][data-mode=throttled][data-part=handler][data-pose=[data-mode=throttled]]
 text:    top 0px 0 calls
