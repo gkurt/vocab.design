@@ -1040,7 +1040,8 @@ complete; until then entries only accumulate. Entry format:
 
 ## switchless-contrast
 
-- Queued: 2026-08-30 · Status: queued (55 candidates, roughly half of them real)
+- Queued: 2026-08-30 · Status: SWEPT 2026-12-14 (89 candidates after widening the
+  detector; 40 converted, 49 judged skip)
 - Rule: a specimen shows the term. When it also shows the term's foil, the two are states
   of ONE thing and the reader moves between them with the exhibit's own switch, drawn by
   the stage in the strip (SPEC §5.1). Drawing both at once, side by side with a small word
@@ -1077,7 +1078,18 @@ complete; until then entries only accumulate. Entry format:
 - Verify: `bun validate` (the unkeyed-switch and pose gates both bite here), then measure
   every part's box in BOTH states and require an empty diff, which is what caught
   flat-design's 2px. The choreography must reach each segment absolutely, never toggle, and
-  end back on the mount state.
+  end back on the mount state. `detectors/switch-shift.ts` does the both-states box diff
+  against a built `dist/` (it serves it on 4331; run it from inside the repo).
+- Swept 2026-12-14. The detector missed hand-written pairs (`minimalism`), so it gained an
+  `inline` signal: two siblings of one tag and class list, each with structure, one holding
+  the subject and the other `sp-context`. Unguarded it matched 121 demos, mostly states rows
+  and scenery neighbours; requiring exactly two members with 3+ descendants each brought it
+  to 32 new candidates. Converted: 40, `keyboard-trap` among them because its two states
+  were switched by chips drawn inside the fiction. Three judge "converts" were overruled as
+  three-way exhibits (`italic`, `underline`, `all-caps`). Box diff in both states: 32
+  steady; the rest move only the part whose change is the term (a swapped label's own
+  width, serif/sans glyph metrics, the touch target). Subject snapshots were hand-derived
+  from `e2e/harness.ts`; e2e not run at sweep time.
 
 
 ## frame-prose (the sweep that settled the two entries above)
