@@ -1,4 +1,4 @@
-import { enableSound, soundEnabled } from '#src/kit/sound.ts';
+import { enableSound, onSoundChange, soundEnabled } from '#src/kit/sound.ts';
 import { DemoClock } from '#src/stage/clock.ts';
 import { fadeCanvas, fadeToSubject } from '#src/stage/highlight.ts';
 import type { AuditResult } from '#src/stage/player.ts';
@@ -702,11 +702,12 @@ class VdStage extends HTMLElement {
     };
     if (this.dataset.identify !== undefined) this.#identify(true);
 
-    // A specimen that makes sound says so, and offers it. Attract is silent until the
-    // reader turns sound on: a browser opens audio only from a real press, which the
-    // toggle is, and from then on the demonstration's own presses play through the same
-    // context (#src/kit/sound.ts). The choice ends with this stage, so the next page and
-    // every listing card start silent again.
+    // A specimen that makes sound says so, and offers it. Attract is silent until sound is
+    // on: a browser opens audio only from a real press, which the toggle is, and so is the
+    // reader's own press on a control that sounds. Either turns it on, and the toggle
+    // follows the shared state rather than its own clicks, so it says "Sound on" exactly
+    // when the reader is hearing the demo (#src/kit/sound.ts). The choice ends with this
+    // stage, so the next page and every listing card start silent again.
     const soundToggle = this.querySelector<HTMLButtonElement>('[data-stage-sound]');
     if (soundToggle && this.#mountRoot?.querySelector('[data-audible]')) {
       const paint = (on: boolean) => {
@@ -716,16 +717,11 @@ class VdStage extends HTMLElement {
       paint(soundEnabled());
       soundToggle.hidden = false;
       const wiring = new AbortController();
-      soundToggle.addEventListener(
-        'click',
-        () => {
-          enableSound(!soundEnabled());
-          paint(soundEnabled());
-        },
-        { signal: wiring.signal },
-      );
+      soundToggle.addEventListener('click', () => enableSound(!soundEnabled()), { signal: wiring.signal });
+      const unsubscribe = onSoundChange(paint);
       this.#teardown.push(() => {
         wiring.abort();
+        unsubscribe();
         enableSound(false);
       });
     }

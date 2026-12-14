@@ -1119,10 +1119,13 @@ never styling inside it:
 - **Sound toggle**: a "Sound off / Sound on" button beside the identify control, for a
   specimen that makes sound. Attract is silent by default, since a specimen that makes
   noise at a reader who is only browsing is hostile, and a browser will not start audio
-  without a real press anyway. The toggle is that press: turning it on opens the one
-  shared AudioContext (`src/kit/sound.ts`) and from then on the ghost cursor's presses
-  play too, so the demonstration is heard as well as seen. A reader's own press on the
-  demo always sounds, on or off. A demo opts in by marking the control that sounds
+  without a real press anyway. Two presses turn it on: the toggle itself, and the
+  reader's own press on a control that sounds, which is asking to hear it. Either opens
+  the one shared AudioContext (`src/kit/sound.ts`), and from then on the ghost cursor's
+  presses play too, so the demonstration is heard as well as seen. Sound is one state,
+  and the toggle follows it rather than its own clicks, so "Sound on" is shown exactly
+  when the reader is hearing the demo; pressing it off mutes everything until the reader
+  turns it on again either way. A demo opts in by marking the control that sounds
   `data-audible` and gating playback on `shouldSound(event)`; the stage reveals the toggle
   on mount. The choice lasts as long as the stage: leaving the page turns it off, so the
   next page and every listing card (which draws no toggle) start silent. CI never presses

@@ -93,8 +93,9 @@ const boxOf = (n: Note) => ({
  * plotted on and not the button that fired it. Every event mounts with a figure already
  * drawn, so the pin has something honest to ring at any moment of the pass.
  *
- * AUDIO: a press sounds when the reader made it, or once they have turned the stage's
- * sound toggle on (`shouldSound` in #src/kit/sound.ts). Off is the default, so attract
+ * AUDIO: a press sounds once sound is on, and the reader turns it on either with the
+ * stage's toggle or by pressing a control here themselves (`shouldSound` in
+ * #src/kit/sound.ts). Off is the default, so attract
  * mode and CI are silent: a specimen that makes noise at a reader who is only browsing is
  * hostile, while one who asked hears the earcon through WebAudio. Nothing here depends on
  * hearing it: the drawn figure carries the whole demonstration, which is why there is
@@ -231,8 +232,8 @@ export function mount(root: HTMLElement, clock: DemoClock): void {
     el.addEventListener('click', (event) => {
       draw(key);
       read(key);
-      // A person's press always sounds; the demonstration's own presses only once the
-      // reader has turned sound on (#src/kit/sound.ts), so CI and a passer-by hear nothing.
+      // A person's press turns sound on and sounds; the demonstration's own presses sound
+      // only once it is on (#src/kit/sound.ts), so CI and a passer-by hear nothing.
       if (shouldSound(event)) play(key);
     });
   }
