@@ -69,6 +69,7 @@ const buttons = KEYS.map(
       class="sp-button sp-button--ghost sp-button--sm"
       type="button"
       data-part="event-${key}"
+      data-audible
       style="width: 100%; white-space: nowrap; flex: 0 0 auto"
     >${EARCONS[key]?.label}</button>`,
 ).join('');

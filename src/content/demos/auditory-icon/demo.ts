@@ -49,6 +49,7 @@ const PAPER = `
   <button
     type="button"
     data-part="obj-paper"
+    data-audible
     style="position: relative; width: 88px; height: 76px; padding: 0; border: 1px solid var(--sp-line); border-radius: 4px;
            background: var(--sp-surface); cursor: pointer; transition: transform 130ms var(--sp-ease)"
   >
@@ -63,6 +64,7 @@ const ENVELOPE = `
   <button
     type="button"
     data-part="obj-envelope"
+    data-audible
     style="position: relative; width: 104px; height: 72px; padding: 0; border: 1px solid var(--sp-line); border-radius: 4px;
            background: var(--sp-surface); overflow: hidden; cursor: pointer; transition: transform 130ms var(--sp-ease)"
   >

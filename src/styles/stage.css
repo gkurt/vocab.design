@@ -101,6 +101,18 @@ vd-stage[data-capture] .vd-stage-body {
   gap: 4px;
 }
 
+/* Not a control: a label saying this specimen speaks when pressed (SPEC §6). */
+.vd-stage-sound {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+}
+
+.vd-stage-sound[hidden] {
+  display: none;
+}
+
 .vd-stage-bar button {
   appearance: none;
   background: none;

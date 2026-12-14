@@ -1116,6 +1116,12 @@ never styling inside it:
   and the loop picks up again on release. A pose is only ever taken while the summon
   that produced it still owns the demo; if attract has already resumed, the pose is
   abandoned rather than freezing the live specimen out of its own run.
+- **Sound badge**: a "With sound" label beside the identify control, for a specimen
+  that makes sound. Attract is silent by design (a demo plays audio only on a trusted
+  press, so the ghost cursor and CI never make a noise), which leaves an earcon looking
+  like a picture of a sound unless something says it can be heard. A demo opts in by
+  marking the control that sounds `data-audible`; the stage reveals the badge on mount.
+  It is a label, not a control, and a listing card does not draw it.
 
 The stage has one further mode and it has no reader at all: **capture**, the stage on a
 `/capture/{slug}` page, which holds the pose for a camera (§10). It is the same element

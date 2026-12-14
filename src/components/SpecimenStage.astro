@@ -49,6 +49,16 @@ const { slug, name, isolation, capture } = Astro.props;
         <div class="vd-stage-bar">
           <span class="vd-stage-controls">
             <button data-stage-identify type="button" title={`Point out the ${name.toLowerCase()}`}>⌖ Identify</button>
+            <span class="vd-stage-sound" data-stage-sound title="Press a control to hear it" hidden>
+              <svg viewBox="0 0 12 12" width="11" height="11" aria-hidden="true"
+                ><path d="M1.5 4.3h2L6.4 2v8L3.5 7.7h-2Z"></path><path
+                  d="M8.3 4.2a2.6 2.6 0 0 1 0 3.6M9.7 2.8a4.6 4.6 0 0 1 0 6.4"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.1"
+                  stroke-linecap="round"></path></svg
+              >With sound
+            </span>
           </span>
           <button data-stage-replay type="button" title="Play the demonstration">
             <span class="vd-stage-autoplay">

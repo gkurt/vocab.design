@@ -51,6 +51,13 @@ function guess(query: string, paths: Paths): Match[] {
 async function suggest(signal: AbortSignal): Promise<void> {
   const section = document.querySelector<HTMLElement>('[data-suggestions]');
   const list = section?.querySelector('ul');
+  // `build.format: 'file'` never serves a trailing slash, so `/search/?q=test` is the
+  // search page asked for in a shape GitHub Pages cannot answer. Strip it and keep the
+  // query: if the bare path misses too, that 404 has no slash left to strip.
+  if (location.pathname.length > 1 && location.pathname.endsWith('/')) {
+    location.replace(`${location.pathname.replace(/\/+$/, '')}${location.search}${location.hash}`);
+    return;
+  }
   const query = asked(location.pathname);
   if (!section || !list || !query) {
     track('page_not_found', { path: location.pathname, suggestions: 0 });

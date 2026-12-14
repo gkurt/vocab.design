@@ -701,6 +701,12 @@ class VdStage extends HTMLElement {
     };
     if (this.dataset.identify !== undefined) this.#identify(true);
 
+    // A specimen that makes sound says so where a reader looks for what to do with it:
+    // attract is silent (only a trusted press plays anything), so without the badge an
+    // earcon reads as a picture of a sound rather than one waiting to be heard.
+    const soundBadge = this.querySelector<HTMLElement>('[data-stage-sound]');
+    if (soundBadge) soundBadge.hidden = !this.#mountRoot?.querySelector('[data-audible]');
+
     const identifyButton = this.querySelector<HTMLElement>('[data-stage-identify]');
     if (!pointable) identifyButton?.remove();
     else {
