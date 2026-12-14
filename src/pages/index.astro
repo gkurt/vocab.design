@@ -65,16 +65,15 @@ const description =
   />
   <section class="pt-10 pb-12">
     <h1 class="font-serif text-4xl font-semibold tracking-tight text-balance">
-      A linked dictionary of design and UI vocabulary
+      A dictionary of design and UI vocabulary
     </h1>
     <p class="article mt-5 text-muted">
-      Every term with a live demo.<br />
       Working with AI agents is mostly about knowing the vocabulary; here is
       where you learn to say exactly what you mean.
     </p>
     <p class="mt-6 text-sm text-muted">
-      {published.length} terms · {aliasCount} aliases · {populated.length} tags ·
-      a demo on every page
+      {published.length} terms · {aliasCount} aliases · {populated.length} tags
+      · a demo on every page
     </p>
   </section>
 
@@ -83,41 +82,37 @@ const description =
   <section id="by-category" class="mb-12 scroll-mt-24">
     <h2 class="mb-4 text-sm tracking-wide text-muted uppercase">By category</h2>
     <ul class="grid gap-2">
-      {
-        byCategory.map(({ category, count }) => (
-          <li>
-            <a
-              href={pageUrl(`/browse/${category}`)}
-              class="group block rounded-lg border border-line bg-surface px-5 py-4 hover:border-accent"
-            >
-              <span class="font-serif text-lg font-semibold group-hover:text-accent">
-                {category}
-              </span>
-              <span class="ml-2 text-sm text-muted">{count} terms</span>
-              <p class="mt-1 text-sm text-muted">{CATEGORY_BLURBS[category]}</p>
-            </a>
-          </li>
-        ))
-      }
+      {byCategory.map(({ category, count }) => (
+        <li>
+          <a
+            href={pageUrl(`/browse/${category}`)}
+            class="group block rounded-lg border border-line bg-surface px-5 py-4 hover:border-accent"
+          >
+            <span class="font-serif text-lg font-semibold group-hover:text-accent">
+              {category}
+            </span>
+            <span class="ml-2 text-sm text-muted">{count} terms</span>
+            <p class="mt-1 text-sm text-muted">{CATEGORY_BLURBS[category]}</p>
+          </a>
+        </li>
+      ))}
     </ul>
   </section>
 
   <section id="by-tag" class="mb-12 scroll-mt-24">
     <h2 class="mb-4 text-sm tracking-wide text-muted uppercase">By tag</h2>
     <ul class="flex flex-wrap gap-2">
-      {
-        advertised.map(({ tag, label, terms: members }) => (
-          <li>
-            <a
-              href={pageUrl(`/tags/${tag}`)}
-              class="inline-block rounded-full border border-line px-3 py-1 text-sm text-muted hover:border-accent hover:text-ink"
-            >
-              {label}
-              <span class="ml-1 opacity-60">{members.length}</span>
-            </a>
-          </li>
-        ))
-      }
+      {advertised.map(({ tag, label, terms: members }) => (
+        <li>
+          <a
+            href={pageUrl(`/tags/${tag}`)}
+            class="inline-block rounded-full border border-line px-3 py-1 text-sm text-muted hover:border-accent hover:text-ink"
+          >
+            {label}
+            <span class="ml-1 opacity-60">{members.length}</span>
+          </a>
+        </li>
+      ))}
     </ul>
   </section>
 
@@ -127,81 +122,92 @@ const description =
       <span class="text-xs text-muted">{published.length}</span>
     </div>
     <p class="article mb-5 text-sm text-muted">
-      The whole vocabulary, A to Z. For aliases, see the <a
+      The whole vocabulary, A to Z. For aliases, see the{" "}
+      <a
         href={pageUrl("/glossary")}
-        class="text-accent underline underline-offset-3">glossary</a
-      >.
+        class="text-accent underline underline-offset-3"
+      >
+        glossary
+      </a>
+      .
     </p>
     <div class="columns-2 gap-x-6 sm:columns-3">
-      {
-        alphabet.map(({ letter, terms: group }) => (
-          <section class="mb-4">
-            <h3
-              id={`letter-${letter === "#" ? "other" : letter}`}
-              class="mb-1 scroll-mt-24 break-after-avoid font-serif text-sm font-semibold uppercase text-muted"
-            >
-              {letter}
-            </h3>
-            <ul>
-              {group.map((t) => (
-                <li class="leading-6">
-                  <a
-                    href={pageUrl(t.data.slug)}
-                    class="text-sm text-muted hover:text-accent"
-                  >
-                    {t.data.name}
-                  </a>
-                </li>
-              ))}
-            </ul>
-          </section>
-        ))
-      }
+      {alphabet.map(({ letter, terms: group }) => (
+        <section class="mb-4">
+          <h3
+            id={`letter-${letter === "#" ? "other" : letter}`}
+            class="mb-1 scroll-mt-24 break-after-avoid font-serif text-sm font-semibold uppercase text-muted"
+          >
+            {letter}
+          </h3>
+          <ul>
+            {group.map((t) => (
+              <li class="leading-6">
+                <a
+                  href={pageUrl(t.data.slug)}
+                  class="text-sm text-muted hover:text-accent"
+                >
+                  {t.data.name}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
     </div>
   </section>
 
-  {
-    stubs.length > 0 && (
-      <section class="mb-12">
-        <h2 class="mb-2 text-sm tracking-wide text-muted uppercase">
-          In progress
-        </h2>
-        <p class="article mb-4 text-sm text-muted">
-          These terms have a definition. The full article and demo are still to
-          come.
-        </p>
-        <ul class="flex flex-wrap gap-2">
-          {stubs.map((t) => (
-            <li>
-              <a
-                href={pageUrl(t.data.slug)}
-                class="inline-block rounded-full border border-line px-3 py-1 text-sm text-muted hover:text-ink"
-              >
-                {t.data.name}
-              </a>
-            </li>
-          ))}
-        </ul>
-      </section>
-    )
-  }
+  {stubs.length > 0 && (
+    <section class="mb-12">
+      <h2 class="mb-2 text-sm tracking-wide text-muted uppercase">
+        In progress
+      </h2>
+      <p class="article mb-4 text-sm text-muted">
+        These terms have a definition. The full article and demo are still to
+        come.
+      </p>
+      <ul class="flex flex-wrap gap-2">
+        {stubs.map((t) => (
+          <li>
+            <a
+              href={pageUrl(t.data.slug)}
+              class="inline-block rounded-full border border-line px-3 py-1 text-sm text-muted hover:text-ink"
+            >
+              {t.data.name}
+            </a>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )}
 
   <section class="mb-8 border-t border-line pt-6">
     <h2 class="mb-2 text-sm tracking-wide text-muted uppercase">For agents</h2>
     <p class="article text-sm text-muted">
-      The whole dictionary is machine-readable: <a
+      The whole dictionary is machine-readable:{" "}
+      <a
         href={pageUrl("/terms.json")}
-        class="text-accent underline underline-offset-3">terms.json</a
-      > carries every term, alias and relation as data, <a
+        class="text-accent underline underline-offset-3"
+      >
+        terms.json
+      </a>{" "}
+      carries every term, alias and relation as data,{" "}
+      <a
         href={pageUrl("/llms.txt")}
-        class="text-accent underline underline-offset-3">llms.txt</a
-      > maps the site and <a
+        class="text-accent underline underline-offset-3"
+      >
+        llms.txt
+      </a>{" "}
+      maps the site and{" "}
+      <a
         href={pageUrl("/llms-full.txt")}
-        class="text-accent underline underline-offset-3">llms-full.txt</a
-      > lists every term with its definition, and every term page has a{" "}
-      <code class="text-ink">.md</code> twin at <code class="text-ink"
-        >/{"{slug}"}.md</code
-      >.
+        class="text-accent underline underline-offset-3"
+      >
+        llms-full.txt
+      </a>{" "}
+      lists every term with its definition, and every term page has a{" "}
+      <code class="text-ink">.md</code> twin at{" "}
+      <code class="text-ink">/{"{slug}"}.md</code>.
     </p>
   </section>
 
@@ -209,10 +215,16 @@ const description =
     <a
       href={pageUrl("/search")}
       data-search-open
-      class="underline underline-offset-3 hover:text-ink">Search</a
-    > · <a
-      href={pageUrl("/glossary")}
-      class="underline underline-offset-3 hover:text-ink">Glossary</a
+      class="underline underline-offset-3 hover:text-ink"
     >
+      Search
+    </a>{" "}
+    ·{" "}
+    <a
+      href={pageUrl("/glossary")}
+      class="underline underline-offset-3 hover:text-ink"
+    >
+      Glossary
+    </a>
   </p>
 </Base>
