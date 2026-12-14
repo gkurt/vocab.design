@@ -101,16 +101,30 @@ vd-stage[data-capture] .vd-stage-body {
   gap: 4px;
 }
 
-/* Not a control: a label saying this specimen speaks when pressed (SPEC §6). */
-.vd-stage-sound {
-  display: inline-flex;
+/* The sound toggle (SPEC §6): drawn only for a specimen that makes sound. Both words sit
+   in one grid cell so the button is as wide as "Sound off" in either state. */
+[data-stage-sound] {
+  display: inline-grid;
+  grid-template-columns: auto auto;
   align-items: center;
-  gap: 5px;
-  padding: 3px 8px;
+  column-gap: 5px;
 }
 
-.vd-stage-sound[hidden] {
+[data-stage-sound][hidden] {
   display: none;
+}
+
+[data-stage-sound] > span {
+  grid-area: 1 / 2;
+}
+
+[data-stage-sound][aria-pressed="false"] .vd-stage-sound-on,
+[data-stage-sound][aria-pressed="true"] .vd-stage-sound-off {
+  visibility: hidden;
+}
+
+[data-stage-sound][aria-pressed="true"] {
+  color: var(--vd-ink);
 }
 
 .vd-stage-bar button {

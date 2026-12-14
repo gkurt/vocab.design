@@ -1,4 +1,5 @@
 import { part } from '#src/kit/parts.ts';
+import { audioContext, shouldSound } from '#src/kit/sound.ts';
 import type { DemoClock } from '#src/stage/clock.ts';
 
 /** The drawn sound: how many slices it is cut into, and the box they are drawn in. */
@@ -83,9 +84,10 @@ const ENVELOPE = `
  * also keeps this specimen's subject a different kind of thing from an earcon's, which is
  * a pitch figure on a grid, since the contrast between the two terms is the whole point.
  *
- * AUDIO: playback happens only behind `event.isTrusted`. Attract mode and CI are silent,
- * because a specimen that makes noise at a reader who is only browsing is hostile, while
- * a reader who presses the paper themselves hears the sound the drawing describes. The
+ * AUDIO: a press sounds when the reader made it, or once they have turned the stage's
+ * sound toggle on (`shouldSound` in #src/kit/sound.ts). Off is the default, so attract
+ * mode and CI are silent: a specimen that makes noise at a reader who is only browsing is
+ * hostile, while one who asked hears the sound the drawing describes. The
  * demonstration is complete with no audio at all, which is why nothing here draws a
  * speaker with waves coming out of it (SPEC §8). The noise is synthesized from a buffer
  * rather than fetched, since a specimen makes no network requests (SPEC §5); the term is
@@ -138,7 +140,6 @@ export function mount(root: HTMLElement, clock: DemoClock): void {
   const envelope = part(root, 'obj-envelope');
 
   let settle: number | undefined;
-  let audio: AudioContext | undefined;
 
   const draw = (key: string) => {
     const sound = SOUNDS[key];
@@ -184,8 +185,7 @@ export function mount(root: HTMLElement, clock: DemoClock): void {
   const play = (key: string) => {
     const sound = SOUNDS[key];
     if (!sound) return;
-    audio ??= new AudioContext();
-    if (audio.state === 'suspended') void audio.resume();
+    const audio = audioContext();
     const seconds = Number.parseFloat(sound.seconds);
     const frames = Math.floor(audio.sampleRate * seconds);
     const buffer = audio.createBuffer(1, frames, audio.sampleRate);
@@ -209,9 +209,9 @@ export function mount(root: HTMLElement, clock: DemoClock): void {
     el.addEventListener('click', (event) => {
       draw(key);
       react(el, held);
-      // Silence unless a person did it: the player's synthesized clicks make no sound,
-      // so attract mode and CI never play a note.
-      if (event.isTrusted) play(key);
+      // A person's press always sounds; the demonstration's own presses only once the
+      // reader has turned sound on (#src/kit/sound.ts), so CI and a passer-by hear nothing.
+      if (shouldSound(event)) play(key);
     });
   };
 

@@ -1,3 +1,4 @@
+import { enableSound, soundEnabled } from '#src/kit/sound.ts';
 import { DemoClock } from '#src/stage/clock.ts';
 import { fadeCanvas, fadeToSubject } from '#src/stage/highlight.ts';
 import type { AuditResult } from '#src/stage/player.ts';
@@ -701,11 +702,33 @@ class VdStage extends HTMLElement {
     };
     if (this.dataset.identify !== undefined) this.#identify(true);
 
-    // A specimen that makes sound says so where a reader looks for what to do with it:
-    // attract is silent (only a trusted press plays anything), so without the badge an
-    // earcon reads as a picture of a sound rather than one waiting to be heard.
-    const soundBadge = this.querySelector<HTMLElement>('[data-stage-sound]');
-    if (soundBadge) soundBadge.hidden = !this.#mountRoot?.querySelector('[data-audible]');
+    // A specimen that makes sound says so, and offers it. Attract is silent until the
+    // reader turns sound on: a browser opens audio only from a real press, which the
+    // toggle is, and from then on the demonstration's own presses play through the same
+    // context (#src/kit/sound.ts). The choice ends with this stage, so the next page and
+    // every listing card start silent again.
+    const soundToggle = this.querySelector<HTMLButtonElement>('[data-stage-sound]');
+    if (soundToggle && this.#mountRoot?.querySelector('[data-audible]')) {
+      const paint = (on: boolean) => {
+        soundToggle.setAttribute('aria-pressed', String(on));
+        soundToggle.title = on ? 'Mute the demonstration' : 'Hear the demonstration';
+      };
+      paint(soundEnabled());
+      soundToggle.hidden = false;
+      const wiring = new AbortController();
+      soundToggle.addEventListener(
+        'click',
+        () => {
+          enableSound(!soundEnabled());
+          paint(soundEnabled());
+        },
+        { signal: wiring.signal },
+      );
+      this.#teardown.push(() => {
+        wiring.abort();
+        enableSound(false);
+      });
+    }
 
     const identifyButton = this.querySelector<HTMLElement>('[data-stage-identify]');
     if (!pointable) identifyButton?.remove();

@@ -1,4 +1,5 @@
 import { flag, part } from '#src/kit/parts.ts';
+import { audioContext, shouldSound } from '#src/kit/sound.ts';
 import type { DemoClock } from '#src/stage/clock.ts';
 
 /** The pitch grid: five rows, six time slots, drawn at these sizes. */
@@ -92,10 +93,10 @@ const boxOf = (n: Note) => ({
  * plotted on and not the button that fired it. Every event mounts with a figure already
  * drawn, so the pin has something honest to ring at any moment of the pass.
  *
- * AUDIO: playback happens only behind `event.isTrusted`, which is the whole design.
- * Attract mode and CI are therefore silent, since a specimen that makes noise at a
- * reader who is only browsing is hostile, while a reader who clicks an event for
- * themselves genuinely hears the earcon through WebAudio. Nothing here depends on
+ * AUDIO: a press sounds when the reader made it, or once they have turned the stage's
+ * sound toggle on (`shouldSound` in #src/kit/sound.ts). Off is the default, so attract
+ * mode and CI are silent: a specimen that makes noise at a reader who is only browsing is
+ * hostile, while one who asked hears the earcon through WebAudio. Nothing here depends on
  * hearing it: the drawn figure carries the whole demonstration, which is why there is
  * no speaker glyph with animated waves pretending a sound is playing (SPEC §8).
  *
@@ -142,7 +143,6 @@ export function mount(root: HTMLElement, clock: DemoClock): void {
   const buttonEls = KEYS.map((key) => part(root, `event-${key}`));
 
   let sweep: number | undefined;
-  let audio: AudioContext | undefined;
 
   const draw = (key: string) => {
     const earcon = EARCONS[key];
@@ -205,8 +205,7 @@ export function mount(root: HTMLElement, clock: DemoClock): void {
   const play = (key: string) => {
     const earcon = EARCONS[key];
     if (!earcon) return;
-    audio ??= new AudioContext();
-    if (audio.state === 'suspended') void audio.resume();
+    const audio = audioContext();
     const start = audio.currentTime + 0.03;
     for (const note of earcon.notes) {
       const at = start + note.t * BEAT;
@@ -232,9 +231,9 @@ export function mount(root: HTMLElement, clock: DemoClock): void {
     el.addEventListener('click', (event) => {
       draw(key);
       read(key);
-      // Silence unless a person did it: the player's synthesized clicks make no sound,
-      // so attract mode and CI never play a note.
-      if (event.isTrusted) play(key);
+      // A person's press always sounds; the demonstration's own presses only once the
+      // reader has turned sound on (#src/kit/sound.ts), so CI and a passer-by hear nothing.
+      if (shouldSound(event)) play(key);
     });
   }
 
