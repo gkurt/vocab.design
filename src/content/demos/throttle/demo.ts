@@ -1,14 +1,13 @@
 import { flag, part } from '#src/kit/parts.ts';
+import '#src/kit/segmented.ts';
 import type { DemoClock } from '#src/stage/clock.ts';
 
 /**
  * Slower than a real scroll handler would run (16 to 100 ms is the usual range), because
- * the gap between the two readouts is the thing to look at here.
+ * the gap between events and answers is the thing to look at here.
  */
 const INTERVAL_MS = 300;
 const FEED_HEIGHT = 88;
-
-const PANEL = 'display: flex; flex-direction: column; gap: 6px; flex: 1 1 0; padding: 8px 10px';
 
 const ROWS = [
   'Mara opened a ticket',
@@ -23,39 +22,31 @@ const ROWS = [
   'Mara joined the call',
 ];
 
+type Mode = 'raw' | 'throttled';
+
+const VERDICT: Record<Mode, string> = {
+  throttled: `Throttled to ${INTERVAL_MS} ms: the first scroll event is answered at once, the rest inside each interval are absorbed, and the last is answered when it runs out.`,
+  raw: 'Every scroll event is answered, dozens of them for one flick of the wheel, and each one runs the handler again.',
+};
+
 /**
- * Throttle specimen: one scroller, two listeners on it, and a readout each. The eager
- * readout answers every scroll event; the throttled one answers at most once every
- * interval and reports the position it sampled. The subject is the throttled readout,
- * for the same reason it is in the debounce specimen: the scroller is shared by both
- * listeners and belongs to neither.
+ * Throttle specimen: one scroller, one listener with a readout, and a strip switch between
+ * throttling that listener (the term, and the mount state) and letting it answer every
+ * event. It used to draw two listeners' readouts side by side. Switching mode zeroes the
+ * count and leaves the scroller where it is. The subject is the handler's readout, for the
+ * same reason it is in the debounce specimen: the scroller is the input, not the term.
  *
- * `data-capped` is the claim the term makes, stated as an attribute so a choreography
- * can prove it: more events arrived than answers went out. It is robust in a way a
- * count is not, since the number of ticks a burst produces depends on how long the
- * burst took, and a scripted scroll is timed by the player rather than by the demo.
+ * `data-capped` is the claim the term makes, stated as an attribute so a choreography can
+ * prove it: more events arrived than answers went out. It is robust in a way a count is
+ * not, since the number of ticks a burst produces depends on how long the burst took, and
+ * a scripted scroll is timed by the player rather than by the demo.
  *
- * The feed's title bar carried "One scroller, two listeners" beside the heading, which was
- * the site describing the wiring in the product's own chrome. It is gone; the two panels
- * below say which listener each one is, and the article says the rest.
- *
- * Both edges are here, which is what a throttle usually means in practice: the first
- * event is answered at once, and the last one is answered after the interval so the
- * readout is not left holding a stale position. The trailing timer is the stage's, so a
- * pose cannot let it fire mid-inspection (SPEC §6).
+ * Both edges are here, which is what a throttle usually means in practice: the first event
+ * is answered at once, and the last one is answered after the interval so the readout is
+ * not left holding a stale position. The trailing timer is the stage's, so a pose cannot let
+ * it fire mid-inspection (SPEC §6).
  */
 export function mount(root: HTMLElement, clock: DemoClock): void {
-  const panel = (key: string, title: string, subject: boolean) => `
-    <div class="sp-surface${subject ? '' : ' sp-context'}" data-part="${key}" data-calls="0"${subject ? ' data-subject' : ''} style="${PANEL}">
-      <div class="sp-row sp-row--between">
-        <span class="sp-label">${title}</span>
-        <span class="sp-text" data-part="count-${key}" style="width: 66px; text-align: right">0 calls</span>
-      </div>
-      <span class="sp-text sp-text--ink" data-part="value-${key}" style="font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums">
-        top 0px
-      </span>
-    </div>`;
-
   const rows = ROWS.map(
     (text) => `
       <li class="sp-list-item">
@@ -66,7 +57,13 @@ export function mount(root: HTMLElement, clock: DemoClock): void {
 
   root.innerHTML = `
     <div class="sp-app">
-      <div class="sp-frame sp-frame--wide" style="height: 262px">
+      <sp-segmented data-stage-mode class="sp-segmented" data-part="mode" data-value="throttled"
+                    data-axis="Throttle" data-term="throttled">
+        <button class="sp-segment" type="button" data-part="mode-raw" value="raw">Without</button>
+        <button class="sp-segment" type="button" data-part="mode-throttled" value="throttled">With</button>
+      </sp-segmented>
+
+      <div class="sp-frame sp-frame--wide" style="height: 232px">
         <div class="sp-topbar sp-context">
           <span class="sp-heading sp-grow">Activity</span>
         </div>
@@ -74,41 +71,48 @@ export function mount(root: HTMLElement, clock: DemoClock): void {
           <ul class="sp-scroll sp-list sp-surface sp-context" data-part="feed" style="height: ${FEED_HEIGHT}px; padding: 0 4px">
             ${rows}
           </ul>
-          <div class="sp-row" style="align-items: stretch; gap: 10px">
-            ${panel('eager', 'Every scroll event', false)}
-            ${panel('throttled', `Throttled to ${INTERVAL_MS} ms`, true)}
+          <div class="sp-surface sp-row sp-row--between" data-part="handler" data-subject data-mode="throttled"
+               data-pose="[data-mode=throttled]" data-calls="0" style="padding: 8px 10px">
+            <span class="sp-text sp-text--ink" data-part="value" style="font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums">top 0px</span>
+            <span class="sp-text" data-part="count" style="width: 80px; text-align: right">0 calls</span>
           </div>
         </div>
       </div>
+
+      <p class="sp-text sp-context" data-stage-verdict data-part="verdict" data-mode="throttled"
+         style="margin: 0">${VERDICT.throttled}</p>
     </div>
   `;
 
   const feed = part(root, 'feed');
-  const throttled = part(root, 'throttled');
+  const handler = part(root, 'handler');
+  const count = part(root, 'count');
+  const value = part(root, 'value');
+  const verdict = part(root, 'verdict');
+  let mode: Mode = 'throttled';
   let events = 0;
   let ticks = 0;
   let lastTick = 0;
   let trailing: number | undefined;
 
-  const record = (key: string, calls: number) => {
-    const panelEl = part(root, key);
-    panelEl.dataset.calls = String(calls);
-    part(root, `count-${key}`).textContent = `${calls} call${calls === 1 ? '' : 's'}`;
-    part(root, `value-${key}`).textContent = `top ${Math.round(feed.scrollTop)}px`;
+  const record = () => {
+    handler.dataset.calls = String(ticks);
+    count.textContent = `${ticks} call${ticks === 1 ? '' : 's'}`;
+    value.textContent = `top ${Math.round(feed.scrollTop)}px`;
   };
 
   const sample = () => {
     lastTick = performance.now();
     ticks += 1;
-    record('throttled', ticks);
-    flag(throttled, 'data-live', true);
-    flag(throttled, 'data-capped', events > ticks);
+    record();
+    flag(handler, 'data-live', true);
+    flag(handler, 'data-capped', events > ticks);
   };
 
   feed.addEventListener('scroll', () => {
     events += 1;
-    record('eager', events);
-    flag(throttled, 'data-capped', events > ticks);
+    if (mode === 'raw') return sample();
+    flag(handler, 'data-capped', events > ticks);
 
     // The whole term: an event inside the interval is not answered, it is absorbed. The
     // last one absorbed gets its answer when the interval runs out, so the readout ends
@@ -125,5 +129,20 @@ export function mount(root: HTMLElement, clock: DemoClock): void {
       trailing = undefined;
       sample();
     }, INTERVAL_MS - since);
+  });
+
+  part(root, 'mode').addEventListener('change', (event) => {
+    mode = (event as CustomEvent<string>).detail as Mode;
+    clock.clearTimeout(trailing);
+    trailing = undefined;
+    events = 0;
+    ticks = 0;
+    lastTick = 0;
+    record();
+    flag(handler, 'data-live', false);
+    flag(handler, 'data-capped', false);
+    handler.dataset.mode = mode;
+    verdict.dataset.mode = mode;
+    verdict.textContent = VERDICT[mode];
   });
 }

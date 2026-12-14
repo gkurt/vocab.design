@@ -1,4 +1,4 @@
 term:    Jank
 scope:   element
-subject: span[data-part=marble-jank][data-state=landed]
+subject: span[data-mode=jank][data-part=marble][data-pose=[data-mode=jank]][data-state=landed]
 text:    

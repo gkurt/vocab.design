@@ -1,5 +1,6 @@
 import { prefersReducedMotion } from '#src/kit/motion.ts';
 import { part } from '#src/kit/parts.ts';
+import '#src/kit/segmented.ts';
 import type { DemoClock } from '#src/stage/clock.ts';
 
 /** Long enough that a reader, or a script, can genuinely catch the sheet in flight. */
@@ -10,46 +11,42 @@ const STOPS = { left: 0, right: TRAVEL };
 
 type Stop = keyof typeof STOPS;
 
+type Mode = 'interruptible' | 'locked';
+
+const VERDICT: Record<Mode, string> = {
+  interruptible: 'A second press mid-move turns the sheet from wherever it has reached.',
+  locked: 'Locked out: a second press mid-move waits until the first move has finished, and only then plays.',
+};
+
 /**
- * Interruptible animation specimen: one destination pair, two sheets, and a second press
- * that arrives while the first move is still running. The upper sheet takes the new
- * destination immediately and travels on from wherever it had reached; the lower one is the
- * lockout, which finishes the move it was given and only then plays the press it stored.
+ * Interruptible animation specimen: one destination pair, one sheet, and a second press that
+ * arrives while the first move is still running. It used to run two sheets side by side; now
+ * the exhibit's switch, drawn by the stage in the strip, picks how the one sheet answers
+ * (SPEC §5.1). Interruptible, it takes the new destination immediately and travels on from
+ * wherever it had reached. Locked, it finishes the move it was given and only then plays the
+ * press it stored.
  *
- * The subject is the redirecting sheet, since the term names the motion that can be caught
- * and not the comparison around it. The queueing twin below is scenery in the context
- * register: the counter-example is a different element rather than a state this sheet passes
- * through, so nothing here needs a `data-pose`.
+ * The subject is the sheet, and it is only the term when interruptible, so identify refuses
+ * to pose the locked state and resets to the mount state.
  *
- * The redirect itself is a plain CSS transition and deliberately so: writing a new value
- * while one is running makes the browser start a fresh transition from the currently
- * computed value, which is interruption already handled. What CSS cannot carry across is
- * velocity, and that is the prose's business rather than the demo's. `motion.css` therefore
- * flattens both sheets for a reader who asked for less movement, and the twin's queue is
- * asked the same question so its lockout does not outlive a move that no longer takes any
- * time (SPEC §7). Both controls name an absolute destination rather than a direction, so a
- * fast-forwarded or resumed pass lands where it said (SPEC §8). Two lines of the site's own
- * voice used to sit in the frame: a rail caption reading "turns from where it is" and a
- * footer reading "Press one edge, then the other before the move ends." Neither is anything
- * a product would print, and the article already says both, so both are gone. Both sheets travel with
- * `translate` inside rails that hold their own size, so nothing else in the window moves
- * (SPEC §5). The twin's timer is the stage's, so a pose stops its queue where it stands.
+ * The redirect is a plain CSS transition and deliberately so: writing a new value while one
+ * is running starts a fresh transition from the currently computed value, which is
+ * interruption already handled. `motion.css` flattens it under reduced motion, and the lock
+ * is asked the same question so it does not outlive a move that takes no time (SPEC §7).
+ * Both controls name an absolute destination, so a resumed pass lands where it said
+ * (SPEC §8). The sheet travels with `translate` inside a rail that holds its own size
+ * (SPEC §5). The lock's timer is the stage's, so a pose stops its queue where it stands.
+ * Switching mode drops whatever the lock was holding.
  */
 export function mount(root: HTMLElement, clock: DemoClock): void {
-  const rail = (id: string, subject: boolean) => `
-    <div style="position: relative; height: 34px; padding: 4px; border-radius: 8px; background: var(--sp-sunken)">
-      <span
-        data-part="${id}"
-        ${subject ? 'data-subject' : ''}
-        data-at="left"
-        style="position: absolute; top: 4px; left: 4px; display: flex; align-items: center; justify-content: center;
-               width: 64px; height: 26px; border-radius: 6px; background: var(--sp-accent); color: var(--sp-accent-ink);
-               font-size: 12px; font-weight: 500; translate: 0 0; transition: translate ${MOVE_MS}ms var(--sp-ease)"
-      >Sheet</span>
-    </div>`;
-
   root.innerHTML = `
     <div class="sp-app">
+      <sp-segmented data-stage-mode class="sp-segmented" data-part="mode" data-value="interruptible"
+                    data-axis="Interruptible animation" data-term="interruptible">
+        <button class="sp-segment" type="button" data-part="mode-locked" value="locked">Without</button>
+        <button class="sp-segment" type="button" data-part="mode-interruptible" value="interruptible">With</button>
+      </sp-segmented>
+
       <div class="sp-window" style="width: 312px">
         <div class="sp-row sp-context" style="gap: 8px">
           <span class="sp-label sp-grow">Send the sheet</span>
@@ -57,60 +54,66 @@ export function mount(root: HTMLElement, clock: DemoClock): void {
           <button class="sp-button sp-button--ghost sp-button--sm" type="button" data-part="to-right">Right</button>
         </div>
 
-        <div class="sp-stack" style="gap: 6px; margin-top: 14px">
-          <div class="sp-row sp-row--between sp-context">
-            <span class="sp-label">Interruptible</span>
-          </div>
-          ${rail('live', true)}
-        </div>
-
-        <div class="sp-stack sp-context" style="gap: 6px; margin-top: 14px">
-          <div class="sp-row sp-row--between">
-            <span class="sp-label">Locked out</span>
-            <span class="sp-label" data-part="queue-note" style="flex: 0 0 118px; text-align: right">nothing waiting</span>
-          </div>
-          ${rail('queued', false)}
+        <div style="position: relative; height: 34px; margin-top: 14px; padding: 4px; border-radius: 8px; background: var(--sp-sunken)">
+          <span data-part="sheet" data-subject data-at="left" data-mode="interruptible" data-pose="[data-mode=interruptible]"
+                style="position: absolute; top: 4px; left: 4px; display: flex; align-items: center; justify-content: center;
+                       width: 64px; height: 26px; border-radius: 6px; background: var(--sp-accent); color: var(--sp-accent-ink);
+                       font-size: 12px; font-weight: 500; translate: 0 0; transition: translate ${MOVE_MS}ms var(--sp-ease)"
+          >Sheet</span>
         </div>
       </div>
+
+      <p class="sp-text sp-context" data-stage-verdict data-part="verdict" data-mode="interruptible"
+         style="max-width: 312px; margin: 0">${VERDICT.interruptible}</p>
     </div>
   `;
 
-  const live = part(root, 'live');
-  const queued = part(root, 'queued');
-  const note = part(root, 'queue-note');
+  const sheet = part(root, 'sheet');
+  const verdict = part(root, 'verdict');
   let holding: number | undefined;
   let waiting: Stop | undefined;
 
   const settle = () => (prefersReducedMotion(root) ? 20 : MOVE_MS + 40);
 
-  const place = (el: HTMLElement, stop: Stop) => {
-    el.style.translate = `${STOPS[stop]}px 0`;
-    el.dataset.at = stop;
+  const place = (stop: Stop) => {
+    sheet.style.translate = `${STOPS[stop]}px 0`;
+    sheet.dataset.at = stop;
+  };
+
+  const release = () => {
+    if (holding !== undefined) clock.clearTimeout(holding);
+    holding = undefined;
+    waiting = undefined;
+    sheet.removeAttribute('data-pending');
   };
 
   /** The lockout: the move that is running owns the sheet until it is over. */
   const enqueue = (stop: Stop) => {
     if (holding !== undefined) {
       waiting = stop;
-      queued.dataset.pending = stop;
-      note.textContent = `${stop} is waiting`;
+      sheet.dataset.pending = stop;
       return;
     }
-    place(queued, stop);
+    place(stop);
     holding = clock.setTimeout(() => {
-      holding = undefined;
       const next = waiting;
-      waiting = undefined;
-      queued.removeAttribute('data-pending');
-      note.textContent = 'nothing waiting';
+      release();
       if (next) enqueue(next);
     }, settle());
   };
 
   const send = (stop: Stop) => {
-    place(live, stop);
-    enqueue(stop);
+    if (sheet.dataset.mode === 'locked') enqueue(stop);
+    else place(stop);
   };
+
+  part(root, 'mode').addEventListener('change', (event) => {
+    const mode = (event as CustomEvent<string>).detail as Mode;
+    release();
+    sheet.dataset.mode = mode;
+    verdict.dataset.mode = mode;
+    verdict.textContent = VERDICT[mode];
+  });
 
   part(root, 'to-left').addEventListener('click', () => send('left'));
   part(root, 'to-right').addEventListener('click', () => send('right'));

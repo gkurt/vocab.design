@@ -1,4 +1,4 @@
 term:    Tap delay
 scope:   element
-subject: button.sp-button[data-delay=none][data-part=legacy][type=button]
+subject: button.sp-button[data-delay=none][data-mode=delayed][data-part=button][data-pose=[data-mode=delayed]][type=button]
 text:    Add to cart

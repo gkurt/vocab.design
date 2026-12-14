@@ -1,4 +1,4 @@
 term:    Pointer capture
 scope:   element
-subject: div.sp-slider[data-level=mid][data-part=capture][data-state=idle]
+subject: div.sp-slider[data-level=mid][data-mode=capture][data-part=slider][data-pose=[data-mode=capture]][data-state=idle]
 text:    

@@ -1,4 +1,4 @@
 term:    Autoplay
 scope:   element
-subject: div[data-part=b-picture][data-state=playing]
+subject: div[data-mode=autoplay][data-part=picture][data-pose=[data-mode=autoplay]][data-state=playing]
 text:    Playing, muted 0:19

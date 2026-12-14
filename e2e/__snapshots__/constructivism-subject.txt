@@ -1,4 +1,4 @@
 term:    Constructivism
 scope:   element
-subject: span[data-part=composition]
-text:    CONSTRUCT
+subject: span[data-mode=angled][data-part=composition][data-pose=[data-mode=angled]]
+text:    CONSTRUCT CONSTRUCT

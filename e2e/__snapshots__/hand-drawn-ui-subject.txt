@@ -1,4 +1,4 @@
 term:    Hand-drawn UI
 scope:   element
-subject: button[data-part=sketch-button][type=button]
-text:    Add
+subject: div[data-mode=sketch][data-part=form][data-pose=[data-mode=sketch]]
+text:    New task Title Remind me Add Cancel New task Title Buy paper Remind me Add Cance

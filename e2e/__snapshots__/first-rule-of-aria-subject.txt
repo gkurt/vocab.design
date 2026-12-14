@@ -1,4 +1,4 @@
 term:    First rule of ARIA
 scope:   element
-subject: button.sp-button.sp-button--sm[data-part=native][type=button]
-text:    Save
+subject: span[data-mode=native][data-part=control][data-pose=[data-mode=native]]
+text:    Save Save

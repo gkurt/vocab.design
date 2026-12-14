@@ -1,4 +1,4 @@
 term:    Bounce
 scope:   element
-subject: span.sp-chip[data-part=badge-bounce]
+subject: span.sp-chip[data-mode=bounce][data-part=badge][data-pose=[data-mode=bounce]]
 text:    12 new

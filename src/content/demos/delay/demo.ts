@@ -1,10 +1,13 @@
 import { flag, part } from '#src/kit/parts.ts';
 import type { DemoClock } from '#src/stage/clock.ts';
+import '#src/kit/segmented.ts';
 
-/** The window the timeline draws, and the wait the subject actually holds. */
+/** The window the timeline draws, and the wait the label actually holds. */
 const DELAY_MS = 600;
 /** The strip covers a second of time, so the delay occupies the first 60 percent of it. */
 const WINDOW_PERCENT = 60;
+
+type Mode = 'instant' | 'delayed';
 
 const PHASES: Record<string, string> = {
   idle: 'Idle',
@@ -12,46 +15,43 @@ const PHASES: Record<string, string> = {
   shown: 'Shown',
 };
 
+const VERDICT: Record<Mode, string> = {
+  instant: 'The label answers the hover the moment the pointer lands, including a pointer only passing through.',
+  delayed: `The label holds the hover for ${DELAY_MS} ms first, so only a pointer that stays gets it.`,
+};
+
 /**
- * Delay specimen: two controls with the same label behind them, one that answers a
- * hover the instant it lands and one that holds the hover for 600 ms first. The strip
- * below draws the wait as a window with both of its ends marked, so the delay is a
- * measured stretch of time rather than a feeling that something was slow.
+ * Delay specimen: one control with a label behind it, and a strip switch between a label
+ * that holds the hover for 600 ms and one that answers the instant the pointer lands. It used
+ * to draw two controls side by side; now the switch changes the one control's wait (SPEC
+ * §5.1). The timeline below draws the wait as a window with both of its ends marked, so the
+ * delay is a measured stretch of time; with no delay the window has nothing to draw.
  *
- * The subject is the delayed tooltip: what the term names here is the label's own wait,
- * and the control, the twin, and the timeline are the scenery that make it legible.
+ * The subject is the tooltip, the term only while it waits, so identify refuses to pose the
+ * instant state. The wait is measured on the stage's clock, which is what lets identify pose
+ * the specimen with the label up instead of watching it appear underneath the reader (SPEC
+ * §6). The tooltip is drawn out of flow into room reserved for it, so it cannot move the
+ * control it belongs to (SPEC §5), and the timeline's marks keep their room in both states.
  *
- * The wait is measured on the stage's clock, which is what lets identify pose the
- * specimen with the label up instead of watching it appear underneath the reader
- * (SPEC §6). Both tooltips are drawn out of flow into room reserved for them, so a
- * label arriving cannot move the controls it belongs to (SPEC §5).
- *
- * The timeline is an instrument, so it is labelled like one. Its two ticks read "0 ms · pointer
- * in" and "600 ms · label shown", and the line under it reports a state ("Idle", "Waiting 600 ms",
- * "Shown") rather than narrating the wait in sentences the article already writes. The two
- * controls are labelled with their parameter, "delay 600 ms" and "no delay", instead of with a
- * description of what each one is about to do.
- *
- * `data-loop="keep"`: every hover here undoes itself on leave, so the pass ends at its mount state, and attract
- * iterations reuse this tree instead of rebuilding it under a reader inspecting it.
+ * `data-loop="keep"`: every hover here undoes itself on leave and the pass ends back on the
+ * delayed state, so attract iterations reuse this tree instead of rebuilding it under a
+ * reader inspecting it.
  */
 export function mount(root: HTMLElement, clock: DemoClock): void {
-  const control = (id: string, note: string, subject: boolean) => `
-    <div class="sp-stack${subject ? '' : ' sp-context'}" style="gap: 6px; align-items: flex-start">
-      <span class="sp-label" style="font-size: 11px">${note}</span>
-      <button class="sp-button sp-button--ghost sp-button--sm" type="button" data-part="target-${id}">Duplicate</button>
-    </div>`;
-
   root.innerHTML = `
     <div class="sp-app" data-loop="keep">
+      <sp-segmented data-stage-mode class="sp-segmented" data-part="mode" data-value="delayed"
+                    data-axis="Delay" data-term="delayed">
+        <button class="sp-segment" type="button" data-part="mode-instant" value="instant">Without</button>
+        <button class="sp-segment" type="button" data-part="mode-delayed" value="delayed">With</button>
+      </sp-segmented>
+
       <div class="sp-window" style="position: relative; width: 380px">
-        <span class="sp-heading sp-context" data-stage-verdict data-part="caption">Time before anything moves</span>
-        <div class="sp-row" style="gap: 28px; margin-top: 12px">
-          ${control('delayed', `delay ${DELAY_MS} ms`, true)}
-          ${control('instant', 'no delay', false)}
+        <div class="sp-row" style="margin-top: 4px">
+          <button class="sp-button sp-button--ghost sp-button--sm sp-context" type="button" data-part="target">Duplicate</button>
         </div>
 
-        <!-- Room the labels are drawn into, so nothing below them moves when one arrives. -->
+        <!-- Room the label is drawn into, so nothing below it moves when it arrives. -->
         <div style="height: 36px"></div>
 
         <div class="sp-stack sp-context" data-part="timeline" data-phase="idle" style="gap: 8px">
@@ -63,21 +63,29 @@ export function mount(root: HTMLElement, clock: DemoClock): void {
                      background: var(--sp-accent-soft); border: 1px solid var(--sp-accent)"
             ></span>
             <span style="position: absolute; left: 0; top: 1px; width: 2px; height: 16px; background: var(--sp-muted)"></span>
-            <span style="position: absolute; left: ${WINDOW_PERCENT}%; top: 1px; width: 2px; height: 16px; background: var(--sp-muted)"></span>
-            <span class="sp-label" style="position: absolute; left: 0; top: 19px; font-size: 10px">0 ms · pointer in</span>
-            <span class="sp-label" style="position: absolute; left: ${WINDOW_PERCENT}%; top: 19px; font-size: 10px">${DELAY_MS} ms · label shown</span>
+            <span data-part="end-tick" style="position: absolute; left: ${WINDOW_PERCENT}%; top: 1px; width: 2px; height: 16px; background: var(--sp-muted)"></span>
+            <span class="sp-label" data-part="start-label" style="position: absolute; left: 0; top: 19px; font-size: 10px">0 ms · pointer in</span>
+            <span class="sp-label" data-part="end-label" style="position: absolute; left: ${WINDOW_PERCENT}%; top: 19px; font-size: 10px">${DELAY_MS} ms · label shown</span>
           </div>
           <span class="sp-label" data-part="phase" style="min-height: 16px; white-space: nowrap">${PHASES.idle}</span>
         </div>
 
-        <span class="sp-tooltip" data-part="tip-delayed" data-subject role="tooltip" id="sp-delay-tip">Duplicate this page</span>
-        <span class="sp-tooltip sp-context" data-part="tip-instant" role="tooltip" id="sp-instant-tip">Duplicate this page</span>
+        <span class="sp-tooltip" data-part="tip" data-subject data-mode="delayed" data-pose="[data-mode=delayed]"
+              role="tooltip" id="sp-delay-tip">Duplicate this page</span>
       </div>
+
+      <p class="sp-text sp-context" data-stage-verdict data-part="verdict" data-mode="delayed"
+         style="margin: 0">${VERDICT.delayed}</p>
     </div>
   `;
 
   const timeline = part(root, 'timeline');
   const phase = part(root, 'phase');
+  const trigger = part(root, 'target');
+  const tip = part(root, 'tip');
+  const verdict = part(root, 'verdict');
+  let mode: Mode = 'delayed';
+  let pending: number | undefined;
 
   const say = (name: keyof typeof PHASES) => {
     timeline.dataset.phase = name;
@@ -85,52 +93,51 @@ export function mount(root: HTMLElement, clock: DemoClock): void {
   };
 
   /**
-   * Anchored once, on the mount that will be measured: a tooltip is laid out even
-   * while it is invisible, so both labels can be placed before either is asked for
-   * and no reveal has to measure anything (SPEC §5, and the measurement gotcha).
+   * Anchored once, on the mount that will be measured: a tooltip is laid out even while it
+   * is invisible, so the label can be placed before it is asked for and no reveal has to
+   * measure anything (SPEC §5, and the measurement gotcha).
    */
-  const place = (trigger: HTMLElement, tip: HTMLElement) => {
-    const center = trigger.offsetLeft + trigger.offsetWidth / 2;
-    const left = Math.max(center - tip.offsetWidth / 2, 0);
-    tip.style.left = `${left}px`;
-    tip.style.top = `${trigger.offsetTop + trigger.offsetHeight + 8}px`;
-    tip.style.setProperty('--sp-arrow-x', `${center - left}px`);
+  const center = trigger.offsetLeft + trigger.offsetWidth / 2;
+  const left = Math.max(center - tip.offsetWidth / 2, 0);
+  tip.style.left = `${left}px`;
+  tip.style.top = `${trigger.offsetTop + trigger.offsetHeight + 8}px`;
+  tip.style.setProperty('--sp-arrow-x', `${center - left}px`);
+
+  const hide = () => {
+    clock.clearTimeout(pending);
+    pending = undefined;
+    trigger.removeAttribute('aria-describedby');
+    flag(tip, 'data-open', false);
+    say('idle');
   };
 
-  const wire = (id: string, delayed: boolean) => {
-    const trigger = part(root, `target-${id}`);
-    const tip = part(root, `tip-${id}`);
-    place(trigger, tip);
-    let pending: number | undefined;
-
-    const reveal = () => {
-      pending = undefined;
-      trigger.setAttribute('aria-describedby', tip.id);
-      flag(tip, 'data-open', true);
-      if (delayed) say('shown');
-    };
-
-    trigger.addEventListener('pointerenter', () => {
-      if (!delayed) {
-        reveal();
-        return;
-      }
-      clock.clearTimeout(pending);
-      say('waiting');
-      pending = clock.setTimeout(reveal, DELAY_MS);
-    });
-
-    trigger.addEventListener('pointerleave', () => {
-      if (delayed) {
-        clock.clearTimeout(pending);
-        pending = undefined;
-        say('idle');
-      }
-      trigger.removeAttribute('aria-describedby');
-      flag(tip, 'data-open', false);
-    });
+  const reveal = () => {
+    pending = undefined;
+    trigger.setAttribute('aria-describedby', tip.id);
+    flag(tip, 'data-open', true);
+    say('shown');
   };
 
-  wire('delayed', true);
-  wire('instant', false);
+  part(root, 'mode').addEventListener('change', (event) => {
+    mode = (event as CustomEvent<string>).detail as Mode;
+    hide();
+    tip.dataset.mode = mode;
+    const wait = mode === 'delayed' ? 'visible' : 'hidden';
+    for (const name of ['window', 'end-tick', 'end-label']) part(root, name).style.visibility = wait;
+    part(root, 'start-label').textContent = mode === 'delayed' ? '0 ms · pointer in' : '0 ms · pointer in, label shown';
+    verdict.dataset.mode = mode;
+    verdict.textContent = VERDICT[mode];
+  });
+
+  trigger.addEventListener('pointerenter', () => {
+    if (mode === 'instant') {
+      reveal();
+      return;
+    }
+    clock.clearTimeout(pending);
+    say('waiting');
+    pending = clock.setTimeout(reveal, DELAY_MS);
+  });
+
+  trigger.addEventListener('pointerleave', hide);
 }

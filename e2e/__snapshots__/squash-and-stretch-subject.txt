@@ -1,4 +1,4 @@
 term:    Squash and stretch
 scope:   element
-subject: span[data-part=ball-soft]
+subject: span[data-mode=flexible][data-part=ball][data-pose=[data-mode=flexible]]
 text:    

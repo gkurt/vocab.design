@@ -1,5 +1,6 @@
 import { prefersReducedMotion } from '#src/kit/motion.ts';
 import { part } from '#src/kit/parts.ts';
+import '#src/kit/segmented.ts';
 import type { DemoClock } from '#src/stage/clock.ts';
 
 /** Rail and tile are fixed sizes, so the travel is a constant rather than a measurement. */
@@ -37,76 +38,69 @@ function springFrames(distance: number): Keyframe[] {
   return frames;
 }
 
+type Mode = 'ease' | 'spring';
+
+const VERDICT: Record<Mode, string> = {
+  spring: 'Stiffness 180, damping 12. Told how heavy and how stiff, never how long, the card overshoots its stop and settles back.',
+  ease: `An ease-out over ${EASE_MS} ms. The card stops dead the instant its clock says the move is over.`,
+};
+
 /**
- * Spring specimen: one distance, two ways of covering it. The subject settles
- * under a simulated spring, overshooting its stop and coming back to it, while
- * the scenery tile below runs a fixed-duration ease and halts the instant its
- * clock says to. Reading them together is the argument: the spring has no end
- * time written down anywhere, only parameters that decide when it runs out of
- * energy.
+ * Spring specimen: one distance, and a strip switch between covering it under a simulated
+ * spring (the term, and the mount state), overshooting its stop and coming back to it, and
+ * under a fixed-duration ease that halts the instant its clock says to. It used to run the
+ * two on two rails at once. Switching mode parks the card at its start; Replay plays the
+ * selected motion.
  *
- * The keyframes are generated rather than drawn, and they go to
- * `element.animate`, which the kit's motion sheet cannot reach. So the demo asks
- * `prefersReducedMotion` itself and puts both tiles at their destination instead
- * of playing the move, which is the bargain the shake specimen makes too.
+ * The keyframes are generated rather than drawn, and they go to `element.animate`, which the
+ * kit's motion sheet cannot reach. So the demo asks `prefersReducedMotion` itself and puts
+ * the card at its destination instead of playing the move.
  *
- * `data-settled` is set from the stage's clock rather than from the animation's
- * own promise: a pose freezes that clock, so a specimen held mid-flight for
- * inspection cannot quietly finish underneath the reader (SPEC §6).
- *
- * The panel used to be titled "One distance, two arrivals", which is the site
- * announcing its own comparison inside the frame. The two rows already name
- * themselves ("Spring", "Fixed ease") with their parameters under them, so the
- * title went and Replay keeps the row on its own, still at the right.
+ * `data-settled` is set from the stage's clock rather than from the animation's own
+ * promise: a pose freezes that clock, so a specimen held mid-flight for inspection cannot
+ * quietly finish underneath the reader (SPEC §6).
  */
 export function mount(root: HTMLElement, clock: DemoClock): void {
-  const rail = (id: string, subject: boolean) => `
-    <div
-      data-part="rail-${id}"
-      style="position: relative; flex: 0 0 auto; width: ${RAIL_W}px; height: ${RAIL_H}px;
-             border-radius: var(--sp-radius); background: var(--sp-sunken)"
-    >
-      <span
-        class="sp-surface"
-        data-part="tile-${id}"
-        ${subject ? 'data-subject' : ''}
-        style="position: absolute; top: ${INSET}px; left: ${INSET}px; display: flex; align-items: center;
-               justify-content: center; width: ${TILE_W}px; height: ${RAIL_H - INSET * 2}px;
-               border-color: var(--sp-accent); background: var(--sp-accent-soft); font-size: 11px;
-               font-weight: 600; transform: translateX(0)"
-      >Card</span>
-    </div>`;
-
   root.innerHTML = `
     <div class="sp-app">
-      <div class="sp-window" data-part="panel" style="width: 396px">
+      <sp-segmented data-stage-mode class="sp-segmented" data-part="mode" data-value="spring"
+                    data-axis="Spring animation" data-term="spring">
+        <button class="sp-segment" type="button" data-part="mode-ease" value="ease">Without</button>
+        <button class="sp-segment" type="button" data-part="mode-spring" value="spring">With</button>
+      </sp-segmented>
+
+      <div class="sp-window" data-part="panel" style="width: 300px">
         <div class="sp-row sp-context" style="justify-content: flex-end">
           <button class="sp-button sp-button--ghost sp-button--sm" type="button" data-part="replay">Replay</button>
         </div>
-        <div class="sp-row" data-part="row-spring" style="gap: 12px; margin-top: 16px">
-          <span class="sp-stack sp-context" style="width: 104px; gap: 2px">
-            <span class="sp-text sp-text--ink" style="font-size: 12px; font-weight: 600">Spring</span>
-            <span class="sp-label" style="font-size: 11px">stiffness 180, damping 12</span>
-          </span>
-          ${rail('spring', true)}
+        <div
+          data-part="rail"
+          style="position: relative; width: ${RAIL_W}px; height: ${RAIL_H}px; margin: 16px auto 4px;
+                 border-radius: var(--sp-radius); background: var(--sp-sunken)"
+        >
+          <span
+            class="sp-surface"
+            data-part="tile"
+            data-subject
+            data-mode="spring"
+            data-pose="[data-mode=spring]"
+            style="position: absolute; top: ${INSET}px; left: ${INSET}px; display: flex; align-items: center;
+                   justify-content: center; width: ${TILE_W}px; height: ${RAIL_H - INSET * 2}px;
+                   border-color: var(--sp-accent); background: var(--sp-accent-soft); font-size: 11px;
+                   font-weight: 600; transform: translateX(0)"
+          >Card</span>
         </div>
-        <div class="sp-row sp-context" data-part="row-ease" style="gap: 12px; margin-top: 12px">
-          <span class="sp-stack" style="width: 104px; gap: 2px">
-            <span class="sp-text sp-text--ink" style="font-size: 12px; font-weight: 600">Fixed ease</span>
-            <span class="sp-label" style="font-size: 11px">ease-out, ${EASE_MS}ms</span>
-          </span>
-          ${rail('ease', false)}
-        </div>
-        <p class="sp-text sp-context" data-stage-verdict data-part="legend" style="margin: 14px 0 0">
-          The spring is told how heavy and how stiff, never how long.
-        </p>
       </div>
+
+      <p class="sp-text sp-context" data-stage-verdict data-part="verdict" data-mode="spring"
+         style="margin: 0">${VERDICT.spring}</p>
     </div>
   `;
 
   const panel = part(root, 'panel');
-  const spring = part(root, 'tile-spring');
-  const ease = part(root, 'tile-ease');
+  const tile = part(root, 'tile');
+  const verdict = part(root, 'verdict');
+  let mode: Mode = 'spring';
   let settling: number | undefined;
 
   const settle = () => {
@@ -114,29 +108,43 @@ export function mount(root: HTMLElement, clock: DemoClock): void {
     panel.setAttribute('data-settled', '');
   };
 
-  const play = () => {
+  const park = () => {
     clock.clearTimeout(settling);
+    panel.removeAttribute('data-running');
     panel.removeAttribute('data-settled');
+    for (const animation of tile.getAnimations()) animation.cancel();
+    tile.style.transform = 'translateX(0)';
+  };
+
+  const play = () => {
+    park();
     panel.setAttribute('data-running', '');
-    for (const tile of [spring, ease]) {
-      for (const animation of tile.getAnimations()) animation.cancel();
-    }
 
     if (prefersReducedMotion(root)) {
-      for (const tile of [spring, ease]) tile.style.transform = `translateX(${DISTANCE}px)`;
+      tile.style.transform = `translateX(${DISTANCE}px)`;
       settle();
       return;
     }
 
-    for (const tile of [spring, ease]) tile.style.transform = 'translateX(0)';
-    spring.animate(springFrames(DISTANCE), { duration: SPRING_MS, easing: 'linear', fill: 'forwards' });
-    ease.animate([{ transform: 'translateX(0)' }, { transform: `translateX(${DISTANCE}px)` }], {
-      duration: EASE_MS,
-      easing: EASE,
-      fill: 'forwards',
-    });
-    settling = clock.setTimeout(settle, SPRING_MS + 60);
+    if (mode === 'spring') {
+      tile.animate(springFrames(DISTANCE), { duration: SPRING_MS, easing: 'linear', fill: 'forwards' });
+    } else {
+      tile.animate([{ transform: 'translateX(0)' }, { transform: `translateX(${DISTANCE}px)` }], {
+        duration: EASE_MS,
+        easing: EASE,
+        fill: 'forwards',
+      });
+    }
+    settling = clock.setTimeout(settle, (mode === 'spring' ? SPRING_MS : EASE_MS) + 60);
   };
 
   part(root, 'replay').addEventListener('click', play);
+
+  part(root, 'mode').addEventListener('change', (event) => {
+    mode = (event as CustomEvent<string>).detail as Mode;
+    tile.dataset.mode = mode;
+    verdict.dataset.mode = mode;
+    verdict.textContent = VERDICT[mode];
+    park();
+  });
 }

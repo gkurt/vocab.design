@@ -1,4 +1,4 @@
 term:    Small caps
 scope:   element
-subject: span[data-part=run-small]
+subject: span[data-mode=small][data-part=run][data-pose=[data-mode=small]]
 text:    NASA

@@ -1,4 +1,4 @@
 term:    Serif
 scope:   element
-subject: span[data-part=glyph-serif]
+subject: span[data-mode=serif][data-part=glyph][data-pose=[data-mode=serif]]
 text:    R

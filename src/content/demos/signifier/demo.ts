@@ -1,116 +1,103 @@
 import { icon } from '#src/kit/icons.ts';
 import { part } from '#src/kit/parts.ts';
+import '#src/kit/segmented.ts';
+
+type Mode = 'bare' | 'signified';
+
+const VERDICT: Record<Mode, string> = {
+  signified:
+    'Each action carries its mark: an edge, a fill and a verb on the button, an underline and colour on the link, grip dots and a grab cursor on the handle.',
+  bare: 'The same three actions, every one of them available, and nothing on any of them says so.',
+};
+
+/** What every control keeps in both states, so a flip repaints and never resizes (SPEC §5). */
+const BOX = 'box-sizing: border-box; height: 30px; border: 1px solid transparent; font: inherit; font-size: 13px';
 
 /** A control with the possibility and nothing that says so. */
-const BARE = [
-  'appearance: none',
-  'border: 0',
-  'background: transparent',
-  'padding: 6px 4px',
-  'font: inherit',
-  'font-size: 13px',
-  'color: var(--sp-ink)',
-  'cursor: default',
-].join('; ');
+const BARE = `${BOX}; appearance: none; background: transparent; padding: 0 4px; color: var(--sp-ink); text-align: left; cursor: default`;
 
-const grip = `
-  <span aria-hidden="true" style="display: flex; align-items: center; color: var(--sp-muted)">
-    <span style="display: flex">${icon('kebab', 'sp-icon--dots')}</span>
-    <span style="display: flex; margin-left: -9px">${icon('kebab', 'sp-icon--dots')}</span>
-  </span>`;
-
-const CUES: { part: string; reads: string; says: string }[] = [
-  { part: 'sig-button', reads: 'pressable', says: 'Edge, fill, and a verb: reads as pressable' },
-  { part: 'sig-link', reads: 'link', says: 'Underline and colour: reads as somewhere to go' },
-  { part: 'sig-grip', reads: 'grip', says: 'Grip dots and a grab cursor: reads as liftable' },
-];
-
-const BARES = ['bare-button', 'bare-link', 'bare-grip'];
+const STYLE: Record<Mode, { button: string; link: string; grip: string }> = {
+  bare: {
+    button: `${BARE}; width: 96px`,
+    link: `${BARE}; width: 112px`,
+    grip: `${BARE}; width: 124px; gap: 6px`,
+  },
+  signified: {
+    button: `${BOX}; width: 96px; padding: 0 10px`,
+    link: `${BOX}; appearance: none; background: transparent; width: 112px; padding: 0 4px; text-align: left; color: var(--sp-accent);
+           text-decoration: underline; text-underline-offset: 2px; cursor: pointer`,
+    grip: `${BOX}; width: 124px; gap: 6px; padding: 0 8px; border-color: var(--sp-line); border-radius: 6px;
+           background: var(--sp-surface); cursor: grab`,
+  },
+};
 
 /**
- * Signifier specimen: the same three actions offered twice, once with nothing to
- * advertise them and once with the marks that do. The subject is the signified row, since
- * the term names the cues rather than the actions (both rows have those) or the panel they
- * sit in.
+ * Signifier specimen: three actions, and a strip switch between offering them with the marks
+ * that advertise them (the term, and the mount state) and with nothing at all. It used to
+ * draw the two rows one above the other, with a topbar readout narrating whichever mark sat
+ * under the pointer; that commentary is now the verdict. The subject is the row of controls,
+ * since the term names the cues rather than the actions (both states have those).
  *
- * Both rows offer the same three actions, so the difference on show is entirely what each
- * one looks like it allows. The readout names what the element under the pointer is saying
- * rather than what it does, which is the distinction the term is for. The columns are held
- * to one width, and the readout is sized for its longest line and held to one, so naming a
- * cue cannot push the rows below it down (SPEC §5).
- *
- * Three pieces of commentary have gone from inside the frame: an opening line, "The same
- * three actions, twice.", a row of callouts under the signified controls naming each mark
- * ("edge and fill", "underline, colour", "grip dots, grab cursor"), and the two row labels,
- * which read "Possible, unsignified" and "Possible, and signified" and now read "No cues"
- * and "With cues". The readout already names the mark under the pointer, and the article
- * carries the rest. The frame lost 50px of height with them, so nothing gapes.
- *
- * The kit's own hover paint is left to the stage: the pointer is mirrored into
+ * Only paint changes: every control holds one box in both states, so the flip moves nothing
+ * (SPEC §5). The kit's own hover paint is left to the stage: the pointer is mirrored into
  * `data-hovered` (SPEC §7), so the signified controls light up under the ghost cursor and
  * the bare ones stay exactly as silent as they are.
- *
- * Every cue's readout is cleared by its own leave, so the pass ends at its mount state and the
- * tree persists across attract iterations (`data-loop="keep"`).
  */
 export function mount(root: HTMLElement): void {
   root.innerHTML = `
-    <div class="sp-app" data-loop="keep">
-      <div class="sp-frame sp-frame--wide" style="height: 238px">
+    <div class="sp-app">
+      <sp-segmented data-stage-mode class="sp-segmented" data-part="mode" data-value="signified"
+                    data-axis="Signifier" data-term="signified">
+        <button class="sp-segment" type="button" data-part="mode-bare" value="bare">Without</button>
+        <button class="sp-segment" type="button" data-part="mode-signified" value="signified">With</button>
+      </sp-segmented>
+
+      <div class="sp-frame sp-frame--wide" style="height: 160px">
         <div class="sp-topbar sp-context">
           <span class="sp-heading sp-grow">Release 4.2</span>
-          <span class="sp-text" data-part="readout" data-reads="away" style="width: 320px; text-align: right; white-space: nowrap">Pointer away</span>
         </div>
-        <div class="sp-body" style="display: flex; flex-direction: column; gap: 10px">
-          <div class="sp-surface sp-context" style="padding: 10px 12px">
-            <div class="sp-label" style="margin-bottom: 8px">No cues</div>
-            <div class="sp-row" style="gap: 10px">
-              <button type="button" data-part="bare-button" style="${BARE}; width: 96px; text-align: left">Publish</button>
-              <button type="button" data-part="bare-link" style="${BARE}; width: 112px; text-align: left">Release notes</button>
-              <span class="sp-row" data-part="bare-grip" style="width: 124px; gap: 8px; padding: 6px 4px; font-size: 13px; cursor: default">Reorder</span>
-            </div>
-          </div>
-          <div class="sp-surface" style="padding: 10px 12px">
-            <div class="sp-label sp-context" style="margin-bottom: 8px">With cues</div>
-            <div class="sp-row" data-part="signified" data-subject style="gap: 10px">
-              <button class="sp-button sp-button--sm" type="button" data-part="sig-button" style="width: 96px">Publish</button>
-              <button
-                type="button"
-                data-part="sig-link"
-                style="appearance: none; border: 0; background: transparent; font: inherit; font-size: 13px; width: 112px; text-align: left; color: var(--sp-accent); text-decoration: underline; text-underline-offset: 2px; padding: 6px 4px; cursor: pointer"
-              >Release notes</button>
-              <span
-                class="sp-row"
-                data-part="sig-grip"
-                style="width: 124px; gap: 6px; padding: 5px 8px; border: 1px solid var(--sp-line); border-radius: 6px; background: var(--sp-surface); font-size: 13px; cursor: grab"
-              >${grip}Reorder</span>
+        <div class="sp-body">
+          <div class="sp-surface" style="padding: 12px">
+            <div class="sp-row" data-part="controls" data-subject data-mode="signified" data-pose="[data-mode=signified]" style="gap: 10px">
+              <button type="button" data-part="action-button">Publish</button>
+              <button type="button" data-part="action-link">Release notes</button>
+              <span class="sp-row" data-part="action-grip"><span data-part="grip" aria-hidden="true"
+                    style="display: flex; align-items: center; color: var(--sp-muted)">
+                  <span style="display: flex">${icon('kebab', 'sp-icon--dots')}</span>
+                  <span style="display: flex; margin-left: -9px">${icon('kebab', 'sp-icon--dots')}</span>
+                </span>Reorder</span>
             </div>
           </div>
         </div>
       </div>
+
+      <p class="sp-text sp-context" data-stage-verdict data-part="verdict" data-mode="signified"
+         style="margin: 0">${VERDICT.signified}</p>
     </div>
   `;
 
-  const readout = part(root, 'readout');
+  const controls = part(root, 'controls');
+  const button = part(root, 'action-button');
+  const link = part(root, 'action-link');
+  const handle = part(root, 'action-grip');
+  const grip = part(root, 'grip');
+  const verdict = part(root, 'verdict');
 
-  const says = (reads: string, text: string) => {
-    readout.dataset.reads = reads;
-    readout.textContent = text;
+  const apply = (mode: Mode) => {
+    const signified = mode === 'signified';
+    controls.dataset.mode = mode;
+    button.className = signified ? 'sp-button sp-button--sm' : '';
+    button.style.cssText = STYLE[mode].button;
+    link.style.cssText = STYLE[mode].link;
+    handle.style.cssText = STYLE[mode].grip;
+    grip.style.display = signified ? 'flex' : 'none';
+    verdict.dataset.mode = mode;
+    verdict.textContent = VERDICT[mode];
   };
 
-  const away = () => says('away', 'Pointer away');
+  part(root, 'mode').addEventListener('change', (event) => {
+    apply((event as CustomEvent<string>).detail as Mode);
+  });
 
-  for (const cue of CUES) {
-    const el = part(root, cue.part);
-    el.addEventListener('pointerenter', () => says(cue.reads, cue.says));
-    el.addEventListener('pointerleave', away);
-  }
-
-  // The bare twins answer the pointer with nothing, which is the thing to be shown: the
-  // action is available on every one of them.
-  for (const name of BARES) {
-    const el = part(root, name);
-    el.addEventListener('pointerenter', () => says('none', 'The action is here. Nothing says so.'));
-    el.addEventListener('pointerleave', away);
-  }
+  apply('signified');
 }

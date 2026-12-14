@@ -1,4 +1,4 @@
 term:    Invalid state
 scope:   element
-subject: div.sp-input[data-part=input-good]
+subject: div.sp-input[data-mode=marked][data-part=input][data-pose=[data-mode=marked]]
 text:    ada@

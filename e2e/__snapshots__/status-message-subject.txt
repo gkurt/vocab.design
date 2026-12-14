@@ -1,4 +1,4 @@
 term:    Status message
 scope:   element
-subject: span.sp-text.sp-text--ink[data-part=status][role=status]
+subject: span.sp-text.sp-text--ink[data-mode=announced][data-part=status][data-pose=[data-mode=announced]][role=status]
 text:    Saved

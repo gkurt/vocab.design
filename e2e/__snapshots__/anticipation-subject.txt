@@ -1,4 +1,4 @@
 term:    Anticipation
 scope:   element
-subject: button.sp-button[data-part=send][type=button]
+subject: button.sp-button[data-mode=wind-up][data-part=send][data-pose=[data-mode=wind-up]][type=button]
 text:    Send

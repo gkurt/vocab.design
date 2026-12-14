@@ -1,6 +1,7 @@
 import { icon } from '#src/kit/icons.ts';
 import { localSize } from '#src/kit/measure.ts';
 import { part } from '#src/kit/parts.ts';
+import '#src/kit/segmented.ts';
 
 const OPEN_MS = 420;
 
@@ -9,49 +10,40 @@ const BODY = `
   <span class="sp-line" style="width: 82%"></span>
   <span class="sp-line" style="width: 64%"></span>`;
 
+type Mode = 'auto' | 'measured';
+
+const VERDICT: Record<Mode, string> = {
+  auto: 'Opened to height: auto, which a transition has no number to divide, so the panel is full size on the next frame.',
+  measured: 'Opened to a height measured once at mount, so the panel grows over the whole transition.',
+};
+
 /**
- * Height animation specimen: one disclosure driving two panels that hold the same content.
- * The upper panel transitions between zero and a height measured once at mount, so it grows
- * at the rate the curve asks for. The lower one is given `height: auto` and snaps, because
- * `auto` is an instruction to work the size out at layout time rather than a value a
- * transition can divide a duration between.
+ * Height animation specimen: one disclosure and one panel, and a switch between the two
+ * ways of opening it. It used to drive two panels side by side; now the exhibit's switch,
+ * drawn by the stage in the strip, picks what the one panel opens to (SPEC §5.1). Measured,
+ * it transitions to a height read once at mount, so it grows at the rate the curve asks for.
+ * Auto, it is given `height: auto` and snaps, because `auto` is an instruction to work the
+ * size out at layout time rather than a value a transition can divide a duration between.
  *
- * The subject is the animating panel: the term names the box that grows, not the trigger
- * that opens it or the comparison beside it. The trigger and the snapping twin are scenery in
- * the context register.
+ * The subject is the panel, and it is only the term when measured, so identify refuses to
+ * pose the auto state and resets to the mount state.
  *
  * The panel is mounted open and measured in that state, once, before a single style is
- * written, which is the only reading that is not of a box some transition is still
- * delivering. It is collapsed immediately afterwards, and the transition is attached only
- * once that collapse has been committed, so the first open animates rather than the mount.
- * Both panels sit in wrappers that reserve the room the open state needs, so the growth
- * happens inside the space it was given and nothing below it moves (SPEC §5). The whole move
- * is a CSS transition, so `motion.css` flattens it for a reader who asked for less movement
- * and no timer is needed at all. The trigger toggles, which SPEC §8 allows precisely here:
- * the flip between collapsed and open is the term, and the script drives both directions.
- *
- * The two panels used to be captioned "transitioned to a measured height" and "height: auto,
- * nothing to interpolate". No product prints a note like that beside its own disclosure, and
- * the difference is the thing you watch rather than the thing you read, so both are gone and
- * the panels are told apart by the context register and by which one grows.
+ * written. It is collapsed immediately afterwards, and the transition is attached only once
+ * that collapse has been committed, so the first open animates rather than the mount. A
+ * wrapper reserves the room the open state needs, so nothing below it moves (SPEC §5). The
+ * move is a CSS transition, so `motion.css` flattens it under reduced motion and no timer is
+ * needed. The trigger toggles, which SPEC §8 allows here: the flip is the term.
  */
 export function mount(root: HTMLElement): void {
-  const panel = (id: string, subject: boolean) => `
-    <div style="height: 72px">
-      <div
-        data-part="${id}"
-        ${subject ? 'data-subject' : ''}
-        data-state="expanded"
-        style="overflow: hidden; height: auto"
-      >
-        <div class="sp-stack" style="gap: 6px; padding: 8px 10px; border-radius: 6px; background: var(--sp-accent-soft)">
-          ${BODY}
-        </div>
-      </div>
-    </div>`;
-
   root.innerHTML = `
     <div class="sp-app">
+      <sp-segmented data-stage-mode class="sp-segmented" data-part="mode" data-value="measured"
+                    data-axis="Height animation" data-term="measured">
+        <button class="sp-segment" type="button" data-part="mode-auto" value="auto">Without</button>
+        <button class="sp-segment" type="button" data-part="mode-measured" value="measured">With</button>
+      </sp-segmented>
+
       <div class="sp-window" style="width: 312px">
         <button
           class="sp-button sp-button--ghost sp-row sp-context"
@@ -64,37 +56,47 @@ export function mount(root: HTMLElement): void {
           <span class="sp-grow" style="text-align: left">Shipping details</span>
         </button>
 
-        <div class="sp-stack" style="gap: 4px; margin-top: 12px">
-          ${panel('panel', true)}
-        </div>
-
-        <div class="sp-stack sp-context" style="gap: 4px; margin-top: 14px">
-          ${panel('twin', false)}
+        <div style="height: 72px; margin-top: 12px">
+          <div data-part="panel" data-subject data-state="expanded" data-mode="measured" data-pose="[data-mode=measured]"
+               style="overflow: hidden; height: auto">
+            <div class="sp-stack" style="gap: 6px; padding: 8px 10px; border-radius: 6px; background: var(--sp-accent-soft)">
+              ${BODY}
+            </div>
+          </div>
         </div>
       </div>
+
+      <p class="sp-text sp-context" data-stage-verdict data-part="verdict" data-mode="measured"
+         style="max-width: 312px; margin: 0">${VERDICT.measured}</p>
     </div>
   `;
 
-  const grows = part(root, 'panel');
-  const snaps = part(root, 'twin');
+  const panel = part(root, 'panel');
   const trigger = part(root, 'trigger');
+  const verdict = part(root, 'verdict');
 
   // Measured in the state it mounts in, once, before anything has been written.
-  const target = Math.round(localSize(grows).height);
+  const target = Math.round(localSize(panel).height);
 
   const set = (open: boolean) => {
-    grows.style.height = open ? `${target}px` : '0px';
-    snaps.style.height = open ? 'auto' : '0px';
-    for (const box of [grows, snaps]) box.dataset.state = open ? 'expanded' : 'collapsed';
+    panel.style.height = !open ? '0px' : panel.dataset.mode === 'measured' ? `${target}px` : 'auto';
+    panel.dataset.state = open ? 'expanded' : 'collapsed';
     trigger.setAttribute('aria-expanded', String(open));
   };
 
   set(false);
-  // The collapse above is committed before either box is given a transition, so the mount
+  // The collapse above is committed before the box is given a transition, so the mount
   // itself does not animate and the first open starts from a height the browser has kept.
-  void grows.offsetHeight;
-  grows.style.transition = `height ${OPEN_MS}ms var(--sp-ease)`;
-  snaps.style.transition = `height ${OPEN_MS}ms var(--sp-ease)`;
+  void panel.offsetHeight;
+  panel.style.transition = `height ${OPEN_MS}ms var(--sp-ease)`;
 
-  trigger.addEventListener('click', () => set(grows.dataset.state !== 'expanded'));
+  part(root, 'mode').addEventListener('change', (event) => {
+    const mode = (event as CustomEvent<string>).detail as Mode;
+    panel.dataset.mode = mode;
+    verdict.dataset.mode = mode;
+    verdict.textContent = VERDICT[mode];
+    set(panel.dataset.state === 'expanded');
+  });
+
+  trigger.addEventListener('click', () => set(panel.dataset.state !== 'expanded'));
 }

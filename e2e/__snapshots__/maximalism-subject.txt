@@ -1,4 +1,4 @@
 term:    Maximalism
 scope:   element
-subject: div[data-part=maximal]
+subject: div[data-mode=maximal][data-part=card][data-pose=[data-mode=maximal]]
 text:    HOT More ismore and then some. Two nights, three courses, and the late ferry hom

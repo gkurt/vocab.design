@@ -1,4 +1,4 @@
 term:    Interruptible animation
 scope:   element
-subject: span[data-at=left][data-part=live]
+subject: span[data-at=left][data-mode=interruptible][data-part=sheet][data-pose=[data-mode=interruptible]]
 text:    Sheet

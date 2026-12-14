@@ -1,4 +1,4 @@
 term:    Spring animation
 scope:   element
-subject: span.sp-surface[data-part=tile-spring]
+subject: span.sp-surface[data-mode=spring][data-part=tile][data-pose=[data-mode=spring]]
 text:    Card

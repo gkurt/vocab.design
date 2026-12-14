@@ -1,4 +1,4 @@
 term:    Cursor pagination
 scope:   element
-subject: div.sp-row[data-part=cursor-pager]
-text:    Previous Next
+subject: div[data-mode=cursor][data-part=pager][data-pose=[data-mode=cursor]]
+text:    1 2 3 Previous Next

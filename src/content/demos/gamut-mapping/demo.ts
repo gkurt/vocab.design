@@ -1,4 +1,5 @@
 import { part } from '#src/kit/parts.ts';
+import '#src/kit/segmented.ts';
 
 /*
  * OKLab <-> linear sRGB, written out rather than approximated, because the whole
@@ -74,21 +75,29 @@ const clippedHue = (C: number) => Math.round(hueOf(...clipped(C)));
 const mappedChroma = (C: number) => Math.min(C, LIMIT);
 const mappedCss = (C: number) => `oklch(${L} ${num(mappedChroma(C))} ${HUE})`;
 
+type Mode = 'clamped' | 'mapped';
+
+const VERDICT: Record<Mode, string> = {
+  clamped: 'Each channel clamped on its own: past the mark, where sRGB runs out, the chroma stays and the hue swings.',
+  mapped: 'Chroma walked down until the colour fits: past the mark, where sRGB runs out, hue and lightness stay put.',
+};
+
 /**
- * Gamut mapping specimen: one OKLCH amber with its chroma on a slider, pushed past the
- * sRGB boundary marked on the track, and the two answers a browser could give drawn side
- * by side. The left block clamps each channel; the right walks chroma down until the
- * colour fits and leaves hue and lightness alone.
+ * Gamut mapping specimen: one OKLCH amber with its chroma on a slider, pushed past the sRGB
+ * boundary marked on the track, and a strip switch between the two answers a browser could
+ * give. Mapping walks chroma down until the colour fits and leaves hue and lightness alone;
+ * clamping pins each channel on its own. It used to draw both swatches side by side; now one
+ * swatch paints whichever answer the switch selects (SPEC §5.1), and the slider drives it in
+ * both states.
  *
- * Both blocks are computed here from the CSS Color 4 matrices rather than eyeballed, and
- * the boundary marker sits at the chroma the binary search actually finds, so the specimen
- * is measuring itself rather than illustrating a claim.
+ * Both answers are computed here from the CSS Color 4 matrices rather than eyeballed, and the
+ * boundary marker sits at the chroma the binary search actually finds, so the specimen is
+ * measuring itself rather than illustrating a claim.
  *
- * The subject is the mapped block. Below the boundary there is nothing to map and the two
- * blocks agree, which is a state the subject passes through without being the term, so the
- * honest condition is declared in `data-pose` and the mount state satisfies it (SPEC §6).
- * The clipped block is the counter-example and the slider, readouts and caption are
- * instrumentation, so all of them sit in the context register (SPEC §5).
+ * The subject is the swatch. It is the term only while mapping and only past the boundary:
+ * below it there is nothing to map and the two answers agree. Both conditions are declared in
+ * `data-pose` and the mount state satisfies them (SPEC §6). The slider and readouts are
+ * instrumentation, in the context register (SPEC §5).
  *
  * Every box is fixed size and only paint, text and the thumb's position change, so nothing
  * moves (SPEC §5).
@@ -102,6 +111,12 @@ export function mount(root: HTMLElement): void {
 
   root.innerHTML = `
     <div class="sp-app">
+      <sp-segmented data-stage-mode class="sp-segmented" data-part="mode" data-value="mapped"
+                    data-axis="Gamut mapping" data-term="mapped">
+        <button class="sp-segment" type="button" data-part="mode-clamped" value="clamped">Without</button>
+        <button class="sp-segment" type="button" data-part="mode-mapped" value="mapped">With</button>
+      </sp-segmented>
+
       <div class="sp-window" style="width: 444px; padding: 13px 20px">
         <div class="sp-row sp-row--between sp-context">
           <span class="sp-label">Requested</span>
@@ -127,40 +142,34 @@ export function mount(root: HTMLElement): void {
           <div data-part="scale" aria-hidden="true" style="position: relative; height: 14px">${scale}</div>
         </div>
 
-        <div class="sp-row" style="gap: 12px; margin-top: 11px; align-items: flex-start">
-          <div class="sp-stack sp-context" style="flex: 1 1 0; min-width: 0; gap: 5px">
-            <div class="sp-swatch" data-part="clipped" style="height: 58px;
-                 box-shadow: inset 0 0 0 1px rgb(127 137 156 / 0.35); --sp-swatch: ${clippedCss(START)}"></div>
-            <span class="sp-label">Channels clamped</span>
-            <span class="sp-text" data-part="clip-read" style="font-size: 10.5px">hue ${HUE} lands at ${clippedHue(START)}</span>
-          </div>
-
-          <div class="sp-stack" style="flex: 1 1 0; min-width: 0; gap: 5px">
-            <div class="sp-swatch" data-part="mapped" data-subject data-pose="[data-fit=outside]" data-fit="outside"
-                 style="height: 58px; box-shadow: inset 0 0 0 1px rgb(127 137 156 / 0.35); --sp-swatch: ${mappedCss(START)}"></div>
-            <span class="sp-label sp-context">Chroma reduced</span>
-            <span class="sp-text sp-context" data-part="map-read"
-                  style="font-size: 10.5px">hue ${HUE} held at chroma ${num(mappedChroma(START))}</span>
-          </div>
+        <div class="sp-stack" style="margin-top: 11px; gap: 5px">
+          <div class="sp-swatch" data-part="swatch" data-subject data-mode="mapped" data-pose="[data-mode=mapped][data-fit=outside]"
+               data-fit="outside"
+               style="height: 58px; box-shadow: inset 0 0 0 1px rgb(127 137 156 / 0.35); --sp-swatch: ${mappedCss(START)}"></div>
+          <span class="sp-text sp-context" data-part="read" style="font-size: 10.5px">hue ${HUE} held at chroma ${num(mappedChroma(START))}</span>
         </div>
-
-        <p class="sp-text sp-context" data-stage-verdict data-part="caption" style="margin: 9px 0 0; height: 28px; font-size: 10.5px; line-height: 1.35">
-          The mark on the track is where sRGB runs out. Past it, clamping keeps the chroma and loses the hue; mapping keeps
-          the hue and gives up chroma.
-        </p>
       </div>
+
+      <p class="sp-text sp-context" data-stage-verdict data-part="verdict" data-mode="mapped"
+         style="margin: 0">${VERDICT.mapped}</p>
     </div>
   `;
 
   const slider = part(root, 'slider');
   const track = part(root, 'track');
   const thumb = part(root, 'thumb');
-  const clip = part(root, 'clipped');
-  const mapped = part(root, 'mapped');
+  const swatch = part(root, 'swatch');
+  const verdict = part(root, 'verdict');
 
+  let mode: Mode = 'mapped';
   let value = START;
   /** Distance between the pointer and the value it grabbed, so a drag never jumps on press. */
   let grabbed: number | undefined;
+
+  const reading = () => {
+    if (mode === 'clamped') return `hue ${HUE} lands at ${clippedHue(value)}`;
+    return value > LIMIT ? `hue ${HUE} held at chroma ${num(LIMIT)}` : 'inside sRGB already, nothing to map';
+  };
 
   const render = () => {
     const at = `${pct(value)}%`;
@@ -170,12 +179,18 @@ export function mount(root: HTMLElement): void {
     thumb.setAttribute('aria-valuetext', num(value));
     part(root, 'request').textContent = `oklch(${L} ${num(value)} ${HUE})`;
     part(root, 'chroma').textContent = num(value);
-    clip.style.setProperty('--sp-swatch', clippedCss(value));
-    mapped.style.setProperty('--sp-swatch', mappedCss(value));
-    mapped.dataset.fit = value > LIMIT ? 'outside' : 'inside';
-    part(root, 'clip-read').textContent = `hue ${HUE} lands at ${clippedHue(value)}`;
-    part(root, 'map-read').textContent = value > LIMIT ? `hue ${HUE} held at chroma ${num(LIMIT)}` : `inside sRGB already, nothing to map`;
+    swatch.style.setProperty('--sp-swatch', mode === 'mapped' ? mappedCss(value) : clippedCss(value));
+    swatch.dataset.fit = value > LIMIT ? 'outside' : 'inside';
+    part(root, 'read').textContent = reading();
   };
+
+  part(root, 'mode').addEventListener('change', (event) => {
+    mode = (event as CustomEvent<string>).detail as Mode;
+    swatch.dataset.mode = mode;
+    verdict.dataset.mode = mode;
+    verdict.textContent = VERDICT[mode];
+    render();
+  });
 
   const valueAt = (clientX: number) => {
     const rect = track.getBoundingClientRect();

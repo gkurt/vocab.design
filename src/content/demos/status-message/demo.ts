@@ -1,33 +1,25 @@
 import { part } from '#src/kit/parts.ts';
+import '#src/kit/segmented.ts';
 
-const HEARD = {
-  spoken: '“Saved”',
-  silent: 'Silence. Nothing was announced.',
-} as const;
+type Mode = 'plain' | 'announced';
 
-const FOCUS = {
-  idle: 'Nowhere yet',
-  kept: 'Still on Save',
-} as const;
+const VERDICT: Record<Mode, string> = {
+  announced: 'The word lands in a container marked role="status", so a screen reader speaks it while focus stays on Save.',
+  plain: 'The same word painted into a plain span. It is on screen, and a screen reader says nothing at all.',
+};
 
 /**
- * Status message specimen: the same word, "Saved", reported twice. Above, it lands in a
- * marked container and the screen reader line repeats it; below, the identical word is
- * painted into a plain span and the reader hears nothing at all. Neither press moves
- * focus, which the readout states, because a message that took focus would be a different
- * pattern.
+ * Status message specimen: one setting saved, and a strip switch between reporting "Saved"
+ * in a container marked `role="status"` (the term, and the mount state) and painting the
+ * identical word into a plain span. It used to draw the two rows one above the other with a
+ * screen reader panel under them; what a reader hears is now the stage's announcement lane
+ * (`data-stage-announce`), which speaks in one state and stays empty in the other. Switching
+ * mode empties the slot again, since a live region has to be in the page before its text.
  *
- * The subject is the marked status message itself, the narrowest thing the term names: not
- * the row it sits in and not the button that produced it. It ships in the page empty, which
- * is what a reader's software needs in order to notice the text arriving at all, so it has
- * no box until the save happens and identify summons it by fast-forwarding the script
- * (SPEC §6). Its slot holds the room from mount, so arriving moves nothing (SPEC §5). The
- * silent copy below is the counterexample; both save buttons and the reader strip are
- * scenery.
- *
- * Each row once carried a line of markup commentary under its setting name ("Marked up with
- * role=status", "A plain span (the mistake)"). A settings panel prints neither, and the
- * difference the words claimed is exactly what the reader strip demonstrates, so both went.
+ * The subject is the message slot itself, the narrowest thing the term names: not the row it
+ * sits in and not the button that produced it. It ships empty, so it has no box until the
+ * save happens and identify summons it by fast-forwarding the script (SPEC §6). Its slot
+ * holds the room from mount, so arriving moves nothing (SPEC §5).
  *
  * No timers: politeness and queueing belong to the live region term, and this specimen is
  * about whether the change is announced at all.
@@ -35,6 +27,12 @@ const FOCUS = {
 export function mount(root: HTMLElement): void {
   root.innerHTML = `
     <div class="sp-app">
+      <sp-segmented data-stage-mode class="sp-segmented" data-part="mode" data-value="announced"
+                    data-axis="Status message" data-term="announced">
+        <button class="sp-segment" type="button" data-part="mode-plain" value="plain">Without</button>
+        <button class="sp-segment" type="button" data-part="mode-announced" value="announced">With</button>
+      </sp-segmented>
+
       <div class="sp-window" style="width: 428px">
         <span class="sp-label sp-context">Account settings</span>
 
@@ -44,61 +42,44 @@ export function mount(root: HTMLElement): void {
           </div>
           <div class="sp-row" style="gap: 10px">
             <div style="width: 62px; height: 20px; text-align: right">
-              <span class="sp-text sp-text--ink" role="status" data-part="status" data-subject
-                    style="font-size: 12px; white-space: nowrap"></span>
+              <span class="sp-text sp-text--ink" role="status" data-part="status" data-subject data-mode="announced"
+                    data-pose="[data-mode=announced]" style="font-size: 12px; white-space: nowrap"></span>
             </div>
-            <button class="sp-button sp-button--sm sp-context" type="button" data-part="save-good">Save</button>
-          </div>
-        </div>
-
-        <div class="sp-divider sp-context" style="margin: 12px 0"></div>
-
-        <div class="sp-row sp-row--between sp-context" style="gap: 12px">
-          <div>
-            <span class="sp-text sp-text--ink">Profile photo</span>
-          </div>
-          <div class="sp-row" style="gap: 10px">
-            <div style="width: 62px; height: 20px; text-align: right">
-              <span class="sp-text sp-text--ink" data-part="ghost-status" style="font-size: 12px; white-space: nowrap"></span>
-            </div>
-            <button class="sp-button sp-button--sm" type="button" data-part="save-bad">Save</button>
-          </div>
-        </div>
-
-        <div class="sp-surface sp-context" style="margin-top: 14px; padding: 8px 10px">
-          <div class="sp-row sp-row--between" style="height: 18px">
-            <span class="sp-label">Screen reader</span>
-            <span class="sp-text sp-text--ink" data-part="heard" data-state="idle" style="font-size: 12px">Nothing announced yet</span>
-          </div>
-          <div class="sp-row sp-row--between" style="height: 18px; margin-top: 2px">
-            <span class="sp-label">Keyboard focus</span>
-            <span class="sp-text sp-text--ink" data-part="focus" style="font-size: 12px">${FOCUS.idle}</span>
+            <button class="sp-button sp-button--sm sp-context" type="button" data-part="save">Save</button>
           </div>
         </div>
       </div>
+
+      <p data-stage-announce data-part="heard" data-state="idle"></p>
+
+      <p class="sp-text sp-context" data-stage-verdict data-part="verdict" data-mode="announced"
+         style="margin: 0">${VERDICT.announced}</p>
     </div>
   `;
 
   const status = part(root, 'status');
-  const ghost = part(root, 'ghost-status');
   const heard = part(root, 'heard');
-  const focus = part(root, 'focus');
+  const verdict = part(root, 'verdict');
+  let mode: Mode = 'announced';
 
-  const report = (state: keyof typeof HEARD) => {
-    heard.dataset.state = state;
-    heard.textContent = HEARD[state];
-    focus.textContent = FOCUS.kept;
-  };
-
-  // Saving is one-way inside a pass, so each button reaches its own state and never undoes
-  // the other's (SPEC §8); a remount is what empties both slots again.
-  part(root, 'save-good').addEventListener('click', () => {
+  // Saving is one-way inside a mode, so the button reaches a state and never undoes one
+  // (SPEC §8); switching mode is what empties the slot again.
+  part(root, 'save').addEventListener('click', () => {
     status.textContent = 'Saved';
-    report('spoken');
+    const spoken = mode === 'announced';
+    heard.dataset.state = spoken ? 'spoken' : 'silent';
+    heard.textContent = spoken ? 'Saved' : '';
   });
 
-  part(root, 'save-bad').addEventListener('click', () => {
-    ghost.textContent = 'Saved';
-    report('silent');
+  part(root, 'mode').addEventListener('change', (event) => {
+    mode = (event as CustomEvent<string>).detail as Mode;
+    status.textContent = '';
+    if (mode === 'announced') status.setAttribute('role', 'status');
+    else status.removeAttribute('role');
+    status.dataset.mode = mode;
+    heard.dataset.state = 'idle';
+    heard.textContent = '';
+    verdict.dataset.mode = mode;
+    verdict.textContent = VERDICT[mode];
   });
 }

@@ -1,4 +1,4 @@
 term:    Gamut mapping
 scope:   element
-subject: div.sp-swatch[data-fit=outside][data-part=mapped][data-pose=[data-fit=outside]]
+subject: div.sp-swatch[data-fit=outside][data-mode=mapped][data-part=swatch][data-pose=[data-mode=mapped][data-fit=outside]]
 text:    

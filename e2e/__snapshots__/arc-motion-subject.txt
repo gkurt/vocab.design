@@ -1,4 +1,4 @@
 term:    Arc motion
 scope:   element
-subject: div[data-part=lane-arc]
+subject: div[data-mode=arc][data-part=lane-arc][data-pose=[data-mode=arc]]
 text:    Card

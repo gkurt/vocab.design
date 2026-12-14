@@ -2,8 +2,16 @@ import { icon } from '#src/kit/icons.ts';
 import { prefersReducedMotion } from '#src/kit/motion.ts';
 import { part } from '#src/kit/parts.ts';
 import type { DemoClock } from '#src/stage/clock.ts';
+import '#src/kit/segmented.ts';
 
 const DURATION_MS = 780;
+
+type Mode = 'cold' | 'wind-up';
+
+const VERDICT: Record<Mode, string> = {
+  cold: 'The glyph launches cold, so the send starts with no warning.',
+  'wind-up': 'The glyph rears back a little before it launches, so the send announces itself.',
+};
 
 /** The glyph points right, so the wind-up and the launch share one axis. */
 const pose = (x: number, scale = 1) => `translateX(${x}px) rotate(90deg) scale(${scale})`;
@@ -36,79 +44,75 @@ const COLD: Keyframe[] = [
   { offset: 1, opacity: 1 },
 ];
 
+const FRAMES: Record<Mode, Keyframe[]> = { cold: COLD, 'wind-up': WIND_UP };
+
 /**
- * Anticipation specimen: a send control whose glyph rears back before it launches,
- * beside a scenery control that launches cold on exactly the same timing. The only
- * difference between the two animations is the wind-up keyframe, so that is the only
- * thing there is to see.
+ * Anticipation specimen: one send control, and a strip switch between a glyph that rears
+ * back before it launches and the same launch started cold on the same timing. It used to
+ * draw both controls side by side; now the wind-up keyframe is the only thing the switch
+ * changes (SPEC §5.1).
  *
- * The subject is the anticipating control, since the term names what the control does
- * before it acts, and the glyph is only where that shows. Each button clips its own
- * flight, so the glyph leaves the control rather than crossing the panel, and nothing
- * either button does can move anything else (SPEC §5).
+ * The subject is the control, the term only with the wind-up, so identify refuses to pose
+ * the cold state. The button clips its own flight, so nothing it does moves anything else.
  *
  * The keyframes go to `element.animate`, out of reach of `motion.css`, so the demo asks
- * `prefersReducedMotion` itself: a wind-up is decoration on top of a change that has to
- * work without it, so under that preference it simply does not play. `data-settled` is
- * timed on the stage's clock so a pose cannot let the run finish under a reader
- * inspecting it (SPEC §6).
- *
- * The window opened with a heading, "Back, then forward", and a line giving the ratio ("The
- * wind-up is a tenth of the travel and a fifth of the time."), and each lane's label carried
- * a description of its own animation. All of it was the site explaining the motion in words
- * over a specimen that shows it, and the article already states the ratio, so only the two
- * lane names are left.
+ * `prefersReducedMotion` itself and does not play the move under that preference.
+ * `data-settled` is timed on the stage's clock so a pose cannot let a run finish under a
+ * reader inspecting it (SPEC §6).
  */
 export function mount(root: HTMLElement, clock: DemoClock): void {
-  const lane = (id: string, label: string, subject: boolean) => `
-    <div class="sp-stack${subject ? '' : ' sp-context'}" style="flex: 1 1 0; gap: 8px; align-items: flex-start">
-      <button
-        class="sp-button"
-        type="button"
-        data-part="${id}"
-        ${subject ? 'data-subject' : ''}
-        style="display: inline-flex; align-items: center; gap: 9px; overflow: hidden"
-      >
-        Send
-        <span data-part="${id}-glyph" style="display: flex; transform: ${pose(0)}">${icon('share')}</span>
-      </button>
-      <span class="sp-text sp-text--ink" style="font-size: 12px; font-weight: 600">${label}</span>
-    </div>`;
-
   root.innerHTML = `
     <div class="sp-app">
+      <sp-segmented data-stage-mode class="sp-segmented" data-part="mode" data-value="wind-up"
+                    data-axis="Anticipation" data-term="wind-up">
+        <button class="sp-segment" type="button" data-part="mode-cold" value="cold">Without</button>
+        <button class="sp-segment" type="button" data-part="mode-wind-up" value="wind-up">With</button>
+      </sp-segmented>
+
       <div class="sp-window" data-part="panel" style="width: 372px">
-        <div class="sp-row" style="align-items: flex-start; gap: 20px">
-          ${lane('send', 'With anticipation', true)}
-          ${lane('cold', 'Without', false)}
-        </div>
+        <button class="sp-button" type="button" data-part="send" data-subject data-mode="wind-up"
+                data-pose="[data-mode=wind-up]"
+                style="display: inline-flex; align-items: center; gap: 9px; overflow: hidden">
+          Send
+          <span data-part="send-glyph" style="display: flex; transform: ${pose(0)}">${icon('share')}</span>
+        </button>
       </div>
+
+      <p class="sp-text sp-context" data-stage-verdict data-part="verdict" data-mode="wind-up"
+         style="margin: 0">${VERDICT['wind-up']}</p>
     </div>
   `;
 
   const panel = part(root, 'panel');
+  const send = part(root, 'send');
+  const glyph = part(root, 'send-glyph');
+  const verdict = part(root, 'verdict');
+  let mode: Mode = 'wind-up';
   let settling: number | undefined;
 
-  const launch = (id: string, frames: Keyframe[]) => {
-    const glyph = part(root, `${id}-glyph`);
-    for (const animation of glyph.getAnimations()) animation.cancel();
+  const settle = () => {
     clock.clearTimeout(settling);
-    panel.removeAttribute('data-settled');
-    panel.setAttribute('data-running', '');
-
-    if (prefersReducedMotion(root)) {
-      panel.removeAttribute('data-running');
-      panel.setAttribute('data-settled', '');
-      return;
-    }
-
-    glyph.animate(frames, { duration: DURATION_MS });
-    settling = clock.setTimeout(() => {
-      panel.removeAttribute('data-running');
-      panel.setAttribute('data-settled', '');
-    }, DURATION_MS + 60);
+    for (const animation of glyph.getAnimations()) animation.cancel();
+    panel.removeAttribute('data-running');
+    panel.setAttribute('data-settled', '');
   };
 
-  part(root, 'send').addEventListener('click', () => launch('send', WIND_UP));
-  part(root, 'cold').addEventListener('click', () => launch('cold', COLD));
+  const launch = () => {
+    settle();
+    if (prefersReducedMotion(root)) return;
+    panel.removeAttribute('data-settled');
+    panel.setAttribute('data-running', '');
+    glyph.animate(FRAMES[mode], { duration: DURATION_MS });
+    settling = clock.setTimeout(settle, DURATION_MS + 60);
+  };
+
+  part(root, 'mode').addEventListener('change', (event) => {
+    mode = (event as CustomEvent<string>).detail as Mode;
+    settle();
+    send.dataset.mode = mode;
+    verdict.dataset.mode = mode;
+    verdict.textContent = VERDICT[mode];
+  });
+
+  send.addEventListener('click', launch);
 }

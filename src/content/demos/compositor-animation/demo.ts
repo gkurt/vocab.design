@@ -1,8 +1,18 @@
 import { prefersReducedMotion } from '#src/kit/motion.ts';
 import { part } from '#src/kit/parts.ts';
 import type { DemoClock } from '#src/stage/clock.ts';
+import '#src/kit/segmented.ts';
 
-/** The trip both movers are given, and the cadence a frame is owed. */
+type Mode = 'main' | 'compositor';
+
+const VERDICT: Record<Mode, string> = {
+  main: 'Stepped on the main thread through left, so the dot freezes for the whole stall and then jumps.',
+  compositor: 'Animated through translate, so the compositor carries the dot straight through the stall.',
+};
+
+const PROPERTY: Record<Mode, string> = { main: 'left', compositor: 'translate' };
+
+/** The trip the mover is given, and the cadence a frame is owed. */
 const DURATION = 2600;
 const FRAME = 17;
 /** Track width, and how far a mover travels inside it: the track minus its padding and its own size. */
@@ -29,44 +39,33 @@ const FRAMES = (() => {
 })();
 
 /**
- * Compositor-only animation specimen: one trip, run twice, with the main thread taken away
- * in the middle of it. The upper mover animates `translate`, which the compositor can advance
- * on its own; the lower one animates `left` from a chain of timers, which is the main thread's
- * work and therefore stops when the main thread does. Both are given the same distance and the
- * same 2600 ms, and a ruled bar over the tracks marks the window the stall occupies.
+ * Compositor-only animation specimen: one trip with the main thread taken away in the middle
+ * of it, and a strip switch between animating `translate`, which the compositor advances on
+ * its own, and animating `left` from a chain of timers, which stops when the main thread does.
+ * It used to run both movers in two tracks at once; now one mover makes the trip the switch
+ * selects (SPEC §5.1), and flipping it restarts the trip from rest. A ruled bar over the track
+ * marks the window the stall occupies.
  *
- * The subject is the mover riding `translate`: the term names the animation that survives the
- * stall, not the comparison and not the run. The scripted mover is the counter-example, and it
- * is a different element rather than a state the subject passes through, so nothing needs a
- * `data-pose`: the subject is the term at rest, mid-stall, and landed alike.
+ * The subject is the mover, the term only while it rides `translate`, so identify refuses to
+ * pose the scripted run.
  *
  * The stall is simulated: a specimen may not actually block the thread the stage is running on.
- * What is real is the shape of the failure, which is the frames the scripted mover never gets.
- * A paragraph under the tracks used to say so out loud ("The stall is simulated..."), and two
- * labels glossed the tracks ("the compositor's alone", "stepped on the main thread") beside a
- * heading reading "Same trip, two threads". All four were the site narrating its own diagram,
- * so they went; what is left names only what is drawn, and the article carries the argument.
+ * What is real is the shape of the failure, which is the frames the scripted run never gets.
  *
- * The scripted mover's steps come from the stage's clock, so a pose stops the run where it
- * stands (SPEC §6), and `prefersReducedMotion` is asked directly, since no stylesheet reaches
- * a chain of timers (SPEC §7). Both movers sit inside tracks that already hold their size, so
- * a stall can never move the row it happens in (SPEC §5).
+ * The scripted steps come from the stage's clock, so a pose stops the run where it stands
+ * (SPEC §6), and `prefersReducedMotion` is asked directly, since no stylesheet reaches a chain
+ * of timers (SPEC §7). The mover sits inside a track that already holds its size, so a stall
+ * can never move the row it happens in (SPEC §5).
  */
 export function mount(root: HTMLElement, clock: DemoClock): void {
-  const track = (id: string, subject: boolean, property: string) => `
-    <div style="position: relative; width: ${TRACK}px; height: ${SIZE + PAD * 2}px; padding: ${PAD}px;
-                border-radius: 999px; background: var(--sp-sunken)">
-      <span
-        data-part="mover-${id}"
-        data-state="rest"
-        ${subject ? 'data-subject' : ''}
-        style="position: absolute; top: ${PAD}px; left: ${PAD}px; width: ${SIZE}px; height: ${SIZE}px;
-               border-radius: 50%; background: var(--sp-accent); ${property}"
-      ></span>
-    </div>`;
-
   root.innerHTML = `
     <div class="sp-app">
+      <sp-segmented data-stage-mode class="sp-segmented" data-part="mode" data-value="compositor"
+                    data-axis="Compositor-only animation" data-term="compositor">
+        <button class="sp-segment" type="button" data-part="mode-main" value="main">Without</button>
+        <button class="sp-segment" type="button" data-part="mode-compositor" value="compositor">With</button>
+      </sp-segmented>
+
       <div class="sp-window" data-part="scene" data-state="rest" data-thread="idle" style="width: 400px">
         <div class="sp-row sp-context" style="justify-content: flex-end">
           <button class="sp-button sp-button--ghost sp-button--sm" type="button" data-part="replay">Replay</button>
@@ -87,39 +86,46 @@ export function mount(root: HTMLElement, clock: DemoClock): void {
 
         <div class="sp-stack" style="gap: 6px; margin-top: 14px">
           <div class="sp-row sp-context">
-            <span class="sp-label sp-text--ink">translate</span>
+            <span class="sp-label sp-text--ink" data-part="property">${PROPERTY.compositor}</span>
           </div>
-          ${track('gpu', true, `translate: 0 0; transition: translate ${DURATION}ms linear ${LEAD}ms`)}
-        </div>
-
-        <div class="sp-stack sp-context" style="gap: 6px; margin-top: 12px">
-          <div class="sp-row">
-            <span class="sp-label sp-text--ink">left</span>
+          <div style="position: relative; width: ${TRACK}px; height: ${SIZE + PAD * 2}px; padding: ${PAD}px;
+                      border-radius: 999px; background: var(--sp-sunken)">
+            <span
+              data-part="mover"
+              data-subject
+              data-mode="compositor"
+              data-pose="[data-mode=compositor]"
+              data-state="rest"
+              style="position: absolute; top: ${PAD}px; left: ${PAD}px; width: ${SIZE}px; height: ${SIZE}px;
+                     border-radius: 50%; background: var(--sp-accent); translate: 0 0; transition: none"
+            ></span>
           </div>
-          ${track('main', false, 'transition: none')}
         </div>
       </div>
+
+      <p class="sp-text sp-context" data-stage-verdict data-part="verdict" data-mode="compositor"
+         style="margin: 0">${VERDICT.compositor}</p>
     </div>
   `;
 
   const scene = part(root, 'scene');
-  const gpu = part(root, 'mover-gpu');
-  const main = part(root, 'mover-main');
+  const mover = part(root, 'mover');
   const thread = part(root, 'thread');
+  const verdict = part(root, 'verdict');
   const pending: number[] = [];
+  let mode: Mode = 'compositor';
 
   const setThread = (busy: boolean) => {
     scene.dataset.thread = busy ? 'busy' : 'idle';
     thread.textContent = busy ? `blocked for ${STALL_MS} ms` : 'idle';
-    main.dataset.state = busy ? 'stalled' : 'rolling';
+    if (mode === 'main') mover.dataset.state = busy ? 'stalled' : 'rolling';
   };
 
   const land = () => {
-    gpu.style.transition = 'none';
-    gpu.style.translate = `${TRAVEL}px 0`;
-    gpu.dataset.state = 'landed';
-    main.style.left = `${PAD + TRAVEL}px`;
-    main.dataset.state = 'landed';
+    mover.style.transition = 'none';
+    mover.style.translate = mode === 'compositor' ? `${TRAVEL}px 0` : '0 0';
+    mover.style.left = `${PAD + (mode === 'main' ? TRAVEL : 0)}px`;
+    mover.dataset.state = 'landed';
     scene.dataset.state = 'landed';
     scene.dataset.thread = 'idle';
     thread.textContent = 'idle';
@@ -128,7 +134,7 @@ export function mount(root: HTMLElement, clock: DemoClock): void {
   const step = (index: number) => {
     const time = FRAMES[index];
     if (time === undefined) return;
-    main.style.left = `${PAD + (time / DURATION) * TRAVEL}px`;
+    mover.style.left = `${PAD + (time / DURATION) * TRAVEL}px`;
     const next = FRAMES[index + 1];
     if (next === undefined) return;
     pending.push(clock.setTimeout(() => step(index + 1), next - time));
@@ -143,34 +149,45 @@ export function mount(root: HTMLElement, clock: DemoClock): void {
       return;
     }
 
-    // Back to the start with nothing to carry either mover there, then a reflow so the
+    // Back to the start with nothing to carry the mover there, then a reflow so the
     // browser cannot fold the reset and the trip into one change.
-    gpu.style.transition = 'none';
-    gpu.style.translate = '0 0';
-    main.style.left = `${PAD}px`;
-    void gpu.offsetWidth;
+    mover.style.transition = 'none';
+    mover.style.translate = '0 0';
+    mover.style.left = `${PAD}px`;
+    void mover.offsetWidth;
 
-    gpu.style.transition = `translate ${DURATION}ms linear ${LEAD}ms`;
-    gpu.style.translate = `${TRAVEL}px 0`;
-    gpu.dataset.state = 'gliding';
-    main.dataset.state = 'rolling';
     scene.dataset.state = 'running';
     setThread(false);
+    if (mode === 'compositor') {
+      mover.style.transition = `translate ${DURATION}ms linear ${LEAD}ms`;
+      mover.style.translate = `${TRAVEL}px 0`;
+      mover.dataset.state = 'gliding';
+    } else {
+      mover.dataset.state = 'rolling';
+      pending.push(clock.setTimeout(() => step(0), LEAD + FRAME));
+    }
 
-    pending.push(clock.setTimeout(() => step(0), LEAD + FRAME));
     pending.push(clock.setTimeout(() => setThread(true), LEAD + STALL_AT));
     pending.push(clock.setTimeout(() => setThread(false), LEAD + STALL_AT + STALL_MS));
     pending.push(
       clock.setTimeout(
         () => {
-          gpu.dataset.state = 'landed';
-          main.dataset.state = 'landed';
+          mover.dataset.state = 'landed';
           scene.dataset.state = 'landed';
         },
         LEAD + DURATION + 80,
       ),
     );
   };
+
+  part(root, 'mode').addEventListener('change', (event) => {
+    mode = (event as CustomEvent<string>).detail as Mode;
+    mover.dataset.mode = mode;
+    part(root, 'property').textContent = PROPERTY[mode];
+    verdict.dataset.mode = mode;
+    verdict.textContent = VERDICT[mode];
+    play();
+  });
 
   part(root, 'replay').addEventListener('click', play);
   play();

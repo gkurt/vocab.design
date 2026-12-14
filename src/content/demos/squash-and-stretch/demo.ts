@@ -1,5 +1,6 @@
 import { prefersReducedMotion } from '#src/kit/motion.ts';
 import { part } from '#src/kit/parts.ts';
+import '#src/kit/segmented.ts';
 import type { DemoClock } from '#src/stage/clock.ts';
 
 const ARENA_H = 148;
@@ -42,61 +43,65 @@ const frames = (deform: boolean): Keyframe[] =>
     transform: `translateY(${step.y.toFixed(1)}px) scale(${deform ? step.sx : 1}, ${deform ? step.sy : 1})`,
   }));
 
+type Mode = 'rigid' | 'flexible';
+
+const VERDICT: Record<Mode, string> = {
+  flexible: 'Stretched along its travel in flight, flattened against the floor the moment it is stopped, with its volume kept throughout.',
+  rigid: 'The same drop with one shape the whole way down. It falls like a thing with no weight and no material.',
+};
+
 /**
- * Squash and stretch specimen: two balls dropped down the same path, one of which is
- * allowed to deform. The rigid ball is scenery and keeps its shape the whole way, so
- * what is left to see is the term: stretched along the direction of travel in flight,
- * flattened against the floor at the moment it is stopped.
+ * Squash and stretch specimen: one ball dropped down one path, and a strip switch between
+ * letting it deform (the term, and the mount state) and keeping it rigid. It used to drop
+ * two balls side by side. Switching mode parks the ball on the floor; Replay drops it.
  *
- * The subject is the flexible ball. The transform origin is its base, so squashing
- * spreads it on the floor instead of sinking it through the floor, and neither ball can
- * move anything else in the panel (SPEC §5).
+ * The subject is the ball. The transform origin is its base, so squashing spreads it on the
+ * floor instead of sinking it through the floor, and it can move nothing else in the panel
+ * (SPEC §5).
  *
- * The keyframes are generated and go to `element.animate`, which `motion.css` cannot
- * reach, so the demo asks `prefersReducedMotion` itself and parks both balls on the
- * floor instead of playing the drop. `data-settled` is timed on the stage's clock rather
- * than on the animation's own promise, so a pose cannot let the run finish underneath a
- * reader inspecting it (SPEC §6).
- *
- * The panel used to be titled "One drop, two materials" and each column carried a line
- * reading the drop out ("deforms along its travel", "same path, one shape"). That is the
- * site narrating its own picture, so it went. The two columns name the two materials and
- * nothing else: the subject's column was headed with the headword and now says "Flexible",
- * which is what it is and what makes the pair with "Rigid" read.
+ * The keyframes are generated and go to `element.animate`, which `motion.css` cannot reach,
+ * so the demo asks `prefersReducedMotion` itself and parks the ball on the floor instead of
+ * playing the drop. `data-settled` is timed on the stage's clock rather than on the
+ * animation's own promise, so a pose cannot let the run finish underneath a reader (SPEC §6).
  */
 export function mount(root: HTMLElement, clock: DemoClock): void {
-  const column = (id: string, label: string, subject: boolean) => `
-    <div class="sp-stack${subject ? '' : ' sp-context'}" style="flex: 1 1 0; gap: 8px">
-      <div data-part="arena-${id}" style="position: relative; height: ${ARENA_H}px">
-        <span
-          data-part="ball-${id}"
-          ${subject ? 'data-subject' : ''}
-          style="position: absolute; top: 0; left: 50%; width: ${BALL}px; height: ${BALL}px; margin-left: ${-BALL / 2}px;
-                 border-radius: 50%; background: var(--sp-accent); transform-origin: bottom center;
-                 transform: translateY(${FALL}px)"
-        ></span>
-      </div>
-      <span class="sp-divider"></span>
-      <span class="sp-text sp-text--ink" style="font-size: 12px; font-weight: 600">${label}</span>
-    </div>`;
-
   root.innerHTML = `
     <div class="sp-app">
-      <div class="sp-window" data-part="panel" style="width: 392px">
+      <sp-segmented data-stage-mode class="sp-segmented" data-part="mode" data-value="flexible"
+                    data-axis="Squash and stretch" data-term="flexible">
+        <button class="sp-segment" type="button" data-part="mode-rigid" value="rigid">Without</button>
+        <button class="sp-segment" type="button" data-part="mode-flexible" value="flexible">With</button>
+      </sp-segmented>
+
+      <div class="sp-window" data-part="panel" style="width: 240px">
         <div class="sp-row sp-context" style="justify-content: flex-end">
           <button class="sp-button sp-button--ghost sp-button--sm" type="button" data-part="replay">Replay</button>
         </div>
-        <div class="sp-row" style="align-items: flex-end; gap: 28px; margin-top: 12px">
-          ${column('soft', 'Flexible', true)}
-          ${column('rigid', 'Rigid', false)}
+        <div class="sp-stack" style="gap: 8px; margin-top: 12px">
+          <div data-part="arena" style="position: relative; height: ${ARENA_H}px">
+            <span
+              data-part="ball"
+              data-subject
+              data-mode="flexible"
+              data-pose="[data-mode=flexible]"
+              style="position: absolute; top: 0; left: 50%; width: ${BALL}px; height: ${BALL}px; margin-left: ${-BALL / 2}px;
+                     border-radius: 50%; background: var(--sp-accent); transform-origin: bottom center;
+                     transform: translateY(${FALL}px)"
+            ></span>
+          </div>
+          <span class="sp-divider sp-context"></span>
         </div>
       </div>
+
+      <p class="sp-text sp-context" data-stage-verdict data-part="verdict" data-mode="flexible"
+         style="margin: 0">${VERDICT.flexible}</p>
     </div>
   `;
 
   const panel = part(root, 'panel');
-  const soft = part(root, 'ball-soft');
-  const rigid = part(root, 'ball-rigid');
+  const ball = part(root, 'ball');
+  const verdict = part(root, 'verdict');
+  let mode: Mode = 'flexible';
   let settling: number | undefined;
 
   const settle = () => {
@@ -104,24 +109,34 @@ export function mount(root: HTMLElement, clock: DemoClock): void {
     panel.setAttribute('data-settled', '');
   };
 
-  const play = () => {
+  const park = () => {
     clock.clearTimeout(settling);
+    panel.removeAttribute('data-running');
     panel.removeAttribute('data-settled');
+    for (const animation of ball.getAnimations()) animation.cancel();
+    ball.style.transform = `translateY(${FALL}px)`;
+  };
+
+  const play = () => {
+    park();
     panel.setAttribute('data-running', '');
-    for (const ball of [soft, rigid]) {
-      for (const animation of ball.getAnimations()) animation.cancel();
-    }
 
     if (prefersReducedMotion(root)) {
-      for (const ball of [soft, rigid]) ball.style.transform = `translateY(${FALL}px)`;
       settle();
       return;
     }
 
-    soft.animate(frames(true), { duration: DURATION_MS, fill: 'forwards' });
-    rigid.animate(frames(false), { duration: DURATION_MS, fill: 'forwards' });
+    ball.animate(frames(mode === 'flexible'), { duration: DURATION_MS, fill: 'forwards' });
     settling = clock.setTimeout(settle, DURATION_MS + 60);
   };
 
   part(root, 'replay').addEventListener('click', play);
+
+  part(root, 'mode').addEventListener('change', (event) => {
+    mode = (event as CustomEvent<string>).detail as Mode;
+    ball.dataset.mode = mode;
+    verdict.dataset.mode = mode;
+    verdict.textContent = VERDICT[mode];
+    park();
+  });
 }

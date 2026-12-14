@@ -1,4 +1,4 @@
 term:    Forgiving format
 scope:   element
-subject: div[data-part=forgiving][data-state=empty]
+subject: div[data-mode=forgiving][data-part=field][data-pose=[data-mode=forgiving]][data-state=empty]
 text:    Nothing typed yet.

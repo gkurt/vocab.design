@@ -1,27 +1,13 @@
-/**
- * Hand-drawn UI specimen: the same little form twice, sketched on the left and finished on
- * the right, so the wobble reads as a register rather than as a mistake. Every sketched
- * outline is two overlapping passes of a bowed, jittered path, which is what a pen doing
- * the same job twice actually leaves behind.
- *
- * The jitter comes from a seeded generator with a fixed seed per shape, never from
- * Math.random: the specimen has to look identical on every run for the identify still to
- * mean anything.
- *
- * The paint is inline because the look is the term. The kit draws one crisp line weight and
- * one radius on purpose, and a sketch assembled from kit classes would be demonstrating the
- * kit rather than the register.
- *
- * The subject is the sketched button, not the card and not the poster: the term names a way
- * of drawing a control, and the button is the narrowest control here that is drawn that way
- * (SPEC §5). The finished column and the caption are scenery.
- *
- * Static: a sketch has no states, so there is nothing to animate and no clock to take.
- *
- * The finished column used to carry a heading reading "Same screen, finished" and a footnote
- * reading "Reads as decided". Both were the site describing the comparison from inside the
- * frame, and the two cards state the difference on their own, so they are gone.
- */
+import { part } from '#src/kit/parts.ts';
+import '#src/kit/segmented.ts';
+
+type Mode = 'finished' | 'sketch';
+
+const VERDICT: Record<Mode, string> = {
+  finished: 'The same form in crisp lines and set type reads as decided, so the feedback drifts to colour and spacing.',
+  sketch: 'The wobble is the claim: nothing here is settled, so argue with the structure and not the colour.',
+};
+
 const PAPER = '#fffdf6';
 const PEN = '#2f2c33';
 const PENCIL = '#8d8a93';
@@ -92,10 +78,25 @@ function squiggle(w: number, seed: number): string {
     </svg>`;
 }
 
+/**
+ * Hand-drawn UI specimen: one little form, and a switch between the sketched register and
+ * the finished one it would become. It used to draw both side by side; now the two are
+ * layers in one fixed box and the exhibit's switch, drawn by the stage in the strip, shows
+ * one (SPEC §5.1). Every sketched outline is two overlapping passes of a bowed, jittered
+ * path, which is what a pen doing the same job twice actually leaves behind.
+ *
+ * The jitter comes from a seeded generator with a fixed seed per shape, never from
+ * Math.random: the specimen has to look identical on every run for the identify still to
+ * mean anything. The paint is inline because the look is the term: the kit draws one crisp
+ * line weight on purpose, and a sketch assembled from kit classes would demonstrate the kit.
+ *
+ * The subject is the form, and it is only the term when sketched, so identify refuses to
+ * pose the finished state and resets to the mount state. Static: neither layer animates.
+ */
 export function mount(root: HTMLElement): void {
   const sketched = `
     <div data-part="sketch-card" class="sp-stack"
-         style="position: relative; flex: 0 0 auto; width: 262px; height: 194px; gap: 9px; padding: 13px 15px 15px;
+         style="position: absolute; inset: 0; gap: 9px; padding: 13px 15px 15px;
                 background: ${PAPER}; color: ${PEN}; font-family: ${HAND}; rotate: -0.9deg">
       ${outline(262, 194, 11, { amount: 2.4 })}
 
@@ -123,7 +124,7 @@ export function mount(root: HTMLElement): void {
       </span>
 
       <span class="sp-row" style="gap: 12px; margin-top: 2px">
-        <button type="button" data-part="sketch-button" data-subject
+        <button type="button" data-part="sketch-button"
                 style="position: relative; width: 86px; height: 31px; padding: 0; border: 0; background: transparent;
                        color: ${PEN}; font: inherit; font-family: ${HAND}; font-size: 13px; font-weight: 700; cursor: pointer">
           ${outline(86, 31, 73, { amount: 1.8, fill: true })}
@@ -134,38 +135,57 @@ export function mount(root: HTMLElement): void {
     </div>`;
 
   const finished = `
-    <div class="sp-stack sp-context" data-part="finished" style="flex: 0 0 auto; width: 158px; gap: 9px">
-      <div class="sp-surface" style="padding: 11px 12px 13px">
-        <div class="sp-stack" style="gap: 9px">
-          <span class="sp-heading" style="font-size: 13px">New task</span>
-          <span class="sp-field">
-            <span class="sp-label" style="font-size: 11px">Title</span>
-            <span class="sp-input" style="display: block; color: var(--sp-muted); font-size: 12px">Buy paper</span>
-          </span>
-          <span class="sp-row" style="gap: 8px">
-            <span class="sp-checkbox" data-checked aria-hidden="true"></span>
-            <span style="font-size: 12px">Remind me</span>
-          </span>
-          <span class="sp-row" style="gap: 10px">
-            <span class="sp-button sp-button--sm">Add</span>
-            <span class="sp-text" style="font-size: 12px">Cancel</span>
-          </span>
-        </div>
+    <div class="sp-surface" data-part="finished" hidden
+         style="position: absolute; inset: 0; box-sizing: border-box; padding: 14px 16px 16px">
+      <div class="sp-stack" style="gap: 12px">
+        <span class="sp-heading" style="font-size: 15px">New task</span>
+        <span class="sp-field">
+          <span class="sp-label" style="font-size: 11px">Title</span>
+          <span class="sp-input" style="display: block; color: var(--sp-muted); font-size: 12px">Buy paper</span>
+        </span>
+        <span class="sp-row" style="gap: 8px">
+          <span class="sp-checkbox" data-checked aria-hidden="true"></span>
+          <span style="font-size: 12px">Remind me</span>
+        </span>
+        <span class="sp-row" style="gap: 12px">
+          <span class="sp-button sp-button--sm">Add</span>
+          <span class="sp-text" style="font-size: 12px">Cancel</span>
+        </span>
       </div>
     </div>`;
 
   root.innerHTML = `
     <div class="sp-app" style="gap: 9px">
-      <div class="sp-window" style="width: 466px; padding: 12px 14px 14px">
-        <div class="sp-row" data-part="tour" style="gap: 14px; align-items: flex-start; justify-content: center">
+      <sp-segmented data-stage-mode class="sp-segmented" data-part="mode" data-value="sketch"
+                    data-axis="Hand-drawn UI" data-term="sketch">
+        <button class="sp-segment" type="button" data-part="mode-finished" value="finished">Without</button>
+        <button class="sp-segment" type="button" data-part="mode-sketch" value="sketch">With</button>
+      </sp-segmented>
+
+      <div class="sp-window" style="width: 466px; padding: 14px 14px 16px">
+        <div data-part="form" data-subject data-mode="sketch" data-pose="[data-mode=sketch]"
+             style="position: relative; width: 262px; height: 194px; margin: 0 auto">
           ${sketched}
           ${finished}
         </div>
       </div>
 
-      <p class="sp-text sp-context" data-stage-verdict data-part="caption" style="max-width: 466px; margin: 0; text-align: center">
-        The wobble is the claim: nothing here is settled, so argue with the structure and not the colour.
-      </p>
+      <p class="sp-text sp-context" data-stage-verdict data-part="verdict" data-mode="sketch"
+         style="max-width: 466px; margin: 0; text-align: center">${VERDICT.sketch}</p>
     </div>
   `;
+
+  const form = part(root, 'form');
+  const sketch = part(root, 'sketch-card');
+  const done = part(root, 'finished');
+  const verdict = part(root, 'verdict');
+
+  part(root, 'mode').addEventListener('change', (event) => {
+    const mode = (event as CustomEvent<string>).detail as Mode;
+    form.dataset.mode = mode;
+    sketch.hidden = mode !== 'sketch';
+    done.hidden = mode === 'sketch';
+    verdict.dataset.mode = mode;
+    verdict.textContent = VERDICT[mode];
+  });
 }

@@ -1,4 +1,4 @@
 term:    Signifier
 scope:   element
-subject: div.sp-row[data-part=signified]
+subject: div.sp-row[data-mode=signified][data-part=controls][data-pose=[data-mode=signified]]
 text:    Publish Release notes Reorder

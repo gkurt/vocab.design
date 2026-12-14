@@ -1,4 +1,4 @@
 term:    Overshoot
 scope:   element
-subject: span.sp-surface[data-part=sheet-over]
+subject: span.sp-surface[data-mode=over][data-part=sheet][data-pose=[data-mode=over]]
 text:    Share sheet

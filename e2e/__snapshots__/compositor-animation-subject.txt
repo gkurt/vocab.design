@@ -1,4 +1,4 @@
 term:    Compositor-only animation
 scope:   element
-subject: span[data-part=mover-gpu][data-state=landed]
+subject: span[data-mode=compositor][data-part=mover][data-pose=[data-mode=compositor]][data-state=landed]
 text:    

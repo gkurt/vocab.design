@@ -1,4 +1,4 @@
 term:    Touch target
 scope:   element
-subject: button.sp-button.sp-button--quiet[aria-label=Favourite][data-part=roomy][type=button]
+subject: button.sp-button.sp-button--quiet[aria-label=Favourite][data-mode=roomy][data-part=target][data-pose=[data-mode=roomy]][type=button]
 text:    

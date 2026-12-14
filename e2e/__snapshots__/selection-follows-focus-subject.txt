@@ -1,4 +1,4 @@
 term:    Selection follows focus
 scope:   element
-subject: div.sp-row[aria-label=Selection follows focus][data-part=auto-tabs][role=tablist][tabindex=0]
+subject: div.sp-row[aria-label=Boat][data-mode=auto][data-part=tabs][data-pose=[data-mode=auto]][role=tablist][tabindex=0]
 text:    OverviewDetailsHistory

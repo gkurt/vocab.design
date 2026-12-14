@@ -1,20 +1,27 @@
 import { steps } from '#src/stage/choreography.ts';
 
 /**
- * Nothing here responds to a pointer and nothing changes state, so the script is waits and
- * asserts only (SPEC §8). It holds the placeholder card on stage beside the same layout
- * carrying the lengths the placeholder was hiding: a one-word name, a role that wraps, and
- * a bio nobody filled in. The chips that once footed the scene are gone, so the claim on
- * their row went with them.
+ * Nothing in the card responds to a pointer, so the only input is the exhibit's switch. Each
+ * segment reaches its own absolute state (SPEC §8), and the pass ends back on the placeholder,
+ * which is the mount state and the only one in which the subject is the term.
  */
 export default steps([
-  { wait: 500 },
-  { assert: { selector: '[data-part=card-lorem]', state: 'visible' } },
-  { assert: { selector: '[data-part=bio-lorem]', state: 'visible' } },
+  { wait: 600 },
+  { assert: { selector: '[data-part=bio][data-mode=lorem]', state: 'visible' } },
+  { assert: { selector: '[data-part=verdict][data-mode=lorem]', state: 'visible' } },
+  { wait: 1200 },
+
+  { moveTo: '[data-part=mode-real]' },
+  { click: true },
+  { wait: 800 },
+  { assert: { selector: '[data-part=bio][data-mode=real]', state: 'visible' } },
+  { assert: { selector: '[data-part=role]', state: 'visible' } },
+  { assert: { selector: '[data-part=verdict][data-mode=real]', state: 'visible' } },
+  { wait: 1600 },
+
+  { moveTo: '[data-part=mode-lorem]' },
+  { click: true },
+  { wait: 800 },
+  { assert: { selector: '[data-part=bio][data-mode=lorem]', state: 'visible' } },
   { wait: 1000 },
-  { assert: { selector: '[data-part=card-real]', state: 'visible' } },
-  { assert: { selector: '[data-part=name-real]', state: 'visible' } },
-  { assert: { selector: '[data-part=role-real]', state: 'visible' } },
-  { assert: { selector: '[data-part=bio-real]', state: 'visible' } },
-  { wait: 1400 },
 ]);
